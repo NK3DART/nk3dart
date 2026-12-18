@@ -530,15 +530,16 @@
                     src="hero-bg.jpg" 
                     alt="Интерьерная 3D-визуализация спальни в тёплом минимализме — NK3DART"
                     onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=2000&q=85';"
-                    class="w-full h-[115%] object-cover object-center opacity-45 scale-105 will-change-transform"
+                    class="w-full h-full object-cover object-[center_65%] opacity-90 will-change-transform"
                 >
-                <!-- Кинематографичное затемнение (адаптировано под светлый интерьер) -->
-                <div class="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/65 to-obsidian/45"></div>
-                <div class="absolute inset-0 bg-gradient-to-r from-obsidian/85 via-obsidian/25 to-obsidian/45"></div>
+                <!-- Мягкое затемнение: верх и центр открыты, тень только под шапкой и текстовым блоком -->
+                <div class="absolute inset-0 bg-gradient-to-b from-obsidian/55 via-transparent to-transparent h-36"></div>
+                <div class="absolute inset-0 bg-gradient-to-t from-obsidian/90 via-obsidian/35 to-transparent"></div>
+                <div class="absolute inset-0 bg-gradient-to-r from-obsidian/60 via-obsidian/15 to-transparent"></div>
             </div>
 
             <div class="relative z-10 max-w-[1440px] w-full mx-auto px-6 sm:px-10 lg:px-14">
-                <div class="max-w-4xl">
+                <div class="max-w-4xl drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
                     <!-- Надзаголовок -->
                     <div class="reveal-mask mb-6">
                         <div class="hero-reveal reveal-line flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-[11px] sm:text-xs font-mono uppercase tracking-[0.16em] sm:tracking-[0.22em] leading-relaxed text-bronze">
@@ -1401,7 +1402,7 @@
                 }
 
                 if (heroParallaxImg && scrollTop < window.innerHeight * 1.4) {
-                    heroParallaxImg.style.transform = `scale(1.06) translateY(${scrollTop * 0.18}px)`;
+                    heroParallaxImg.style.transform = `scale(1.02) translateY(${scrollTop * 0.12}px)`;
                 }
 
                 let currentId = '';
