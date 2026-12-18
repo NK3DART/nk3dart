@@ -530,12 +530,11 @@
                     src="hero-bg.jpg" 
                     alt="Интерьерная 3D-визуализация спальни в тёплом минимализме — NK3DART"
                     onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=2000&q=85';"
-                    class="w-full h-full object-cover object-[center_65%] opacity-90 will-change-transform"
+                    class="w-full h-full object-cover object-[center_65%] will-change-transform"
                 >
-                <!-- Мягкое затемнение: верх и центр открыты, тень только под шапкой и текстовым блоком -->
-                <div class="absolute inset-0 bg-gradient-to-b from-obsidian/55 via-transparent to-transparent h-36"></div>
-                <div class="absolute inset-0 bg-gradient-to-t from-obsidian/90 via-obsidian/35 to-transparent"></div>
-                <div class="absolute inset-0 bg-gradient-to-r from-obsidian/60 via-obsidian/15 to-transparent"></div>
+                <!-- Затемнение ~65%: сохраняет детали интерьера и даёт высокий контраст для текста -->
+                <div class="absolute inset-0 bg-obsidian/60"></div>
+                <div class="absolute inset-0 bg-gradient-to-t from-obsidian/70 via-obsidian/10 to-obsidian/25"></div>
             </div>
 
             <div class="relative z-10 max-w-[1440px] w-full mx-auto px-6 sm:px-10 lg:px-14">
