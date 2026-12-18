@@ -541,10 +541,12 @@
                 <div class="max-w-4xl">
                     <!-- Надзаголовок -->
                     <div class="reveal-mask mb-6">
-                        <div class="hero-reveal reveal-line flex items-center gap-4 text-xs font-mono uppercase tracking-[0.22em] text-bronze">
+                        <div class="hero-reveal reveal-line flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-[11px] sm:text-xs font-mono uppercase tracking-[0.16em] sm:tracking-[0.22em] leading-relaxed text-bronze">
                             <span>Архитектурная и интерьерная визуализация</span>
-                            <span class="w-8 h-[1px] bg-bronze/50"></span>
-                            <span class="text-stone">Екатеринбург</span>
+                            <span class="inline-flex items-center gap-3 text-stone">
+                                <span class="w-5 sm:w-8 h-[1px] bg-bronze/50 shrink-0"></span>
+                                <span>Екатеринбург</span>
+                            </span>
                         </div>
                     </div>
 
@@ -663,11 +665,17 @@
                     </div>
 
                     <!-- Подписи углов -->
-                    <div class="absolute top-4 left-4 sm:top-6 sm:left-6 z-10 px-3.5 py-1.5 rounded-full bg-obsidian/75 backdrop-blur-md border border-hairline pointer-events-none">
-                        <span class="font-mono text-[10px] sm:text-xs uppercase tracking-[0.16em] text-alabaster">Геометрия и свет (Clay)</span>
+                    <div class="absolute top-3 left-3 sm:top-6 sm:left-6 z-10 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-obsidian/75 backdrop-blur-md border border-hairline pointer-events-none">
+                        <span class="font-mono text-[9px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.16em] text-alabaster">
+                            <span class="sm:hidden">Геометрия</span>
+                            <span class="hidden sm:inline">Геометрия и свет (Clay)</span>
+                        </span>
                     </div>
-                    <div class="absolute top-4 right-4 sm:top-6 sm:right-6 z-10 px-3.5 py-1.5 rounded-full bg-obsidian/75 backdrop-blur-md border border-bronze/40 pointer-events-none">
-                        <span class="font-mono text-[10px] sm:text-xs uppercase tracking-[0.16em] text-bronze">Финальный рендер</span>
+                    <div class="absolute top-3 right-3 sm:top-6 sm:right-6 z-10 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-obsidian/75 backdrop-blur-md border border-bronze/40 pointer-events-none">
+                        <span class="font-mono text-[9px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.16em] text-bronze">
+                            <span class="sm:hidden">Рендер</span>
+                            <span class="hidden sm:inline">Финальный рендер</span>
+                        </span>
                     </div>
 
                     <!-- Линия-разделитель и ползунок -->
