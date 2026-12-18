@@ -1,0 +1,2372 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NK3DART — Архитектурная и интерьерная визуализация</title>
+    
+    <!-- Google Fonts: Cormorant Garamond, Manrope, JetBrains Mono (Кириллица) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        obsidian: '#0D0D0C',
+                        surface: '#161614',
+                        alabaster: '#F2EFE9',
+                        stone: '#9A958C',
+                        bronze: '#C8A97E',
+                        hairline: 'rgba(242, 239, 233, 0.09)'
+                    },
+                    fontFamily: {
+                        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+                        sans: ['"Manrope"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Базовые переменные и сброс */
+        :root {
+            --bg: #0D0D0C;
+            --surface: #161614;
+            --text: #F2EFE9;
+            --muted: #9A958C;
+            --accent: #C8A97E;
+            --line: rgba(242, 239, 233, 0.09);
+        }
+
+        html, body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Manrope', sans-serif;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Скрываем стандартный курсор только на устройствах с точной мышью */
+        @media (pointer: fine) {
+            body.custom-cursor-active,
+            body.custom-cursor-active a,
+            body.custom-cursor-active button,
+            body.custom-cursor-active input,
+            body.custom-cursor-active textarea,
+            body.custom-cursor-active [data-cursor] {
+                cursor: none !important;
+            }
+        }
+
+        /* Текстура плёночного зерна поверх экрана */
+        .film-grain {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9990;
+            opacity: 0.035;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Кастомный двухслойный курсор */
+        .cursor-dot {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 6px;
+            height: 6px;
+            background-color: var(--text);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.25s ease, transform 0.15s ease;
+            will-change: left, top;
+        }
+
+        .cursor-ring {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 38px;
+            height: 38px;
+            border: 1px solid rgba(242, 239, 233, 0.35);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                        height 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                        background-color 0.35s ease,
+                        border-color 0.35s ease,
+                        opacity 0.25s ease;
+            will-change: left, top, width, height;
+        }
+
+        .cursor-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.14em;
+            color: var(--bg);
+            font-weight: 500;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            white-space: nowrap;
+        }
+
+        /* Состояния курсора */
+        .cursor-ring.is-hover {
+            width: 58px;
+            height: 58px;
+            border-color: var(--accent);
+            background-color: rgba(200, 169, 126, 0.12);
+        }
+
+        .cursor-ring.is-badge {
+            width: 88px;
+            height: 88px;
+            border-color: var(--accent);
+            background-color: var(--accent);
+        }
+
+        .cursor-ring.is-badge .cursor-label {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .cursor-dot.is-hidden {
+            opacity: 0;
+        }
+
+        .cursor-ring.is-pressed {
+            transform: translate(-50%, -50%) scale(0.82);
+        }
+
+        /* Прелоадер */
+        .preloader {
+            position: fixed;
+            inset: 0;
+            background-color: #090908;
+            z-index: 9998;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2rem;
+            transition: transform 0.9s cubic-bezier(0.77, 0, 0.175, 1);
+            will-change: transform;
+        }
+
+        .preloader.is-done {
+            transform: translateY(-100%);
+            pointer-events: none;
+        }
+
+        /* Анимация маскированного появления строк */
+        .reveal-mask {
+            overflow: hidden;
+            display: block;
+        }
+
+        .reveal-line {
+            display: block;
+            transform: translateY(110%);
+            opacity: 0;
+            transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.8s ease;
+            will-change: transform, opacity;
+        }
+
+        .is-visible .reveal-line,
+        .reveal-line.is-visible {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* Появление блоков */
+        .reveal-up {
+            opacity: 0;
+            transform: translateY(32px);
+            transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1), transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: transform, opacity;
+        }
+
+        .reveal-up.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Подчёркивание ссылок навигации */
+        .nav-link {
+            position: relative;
+        }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            bottom: -4px;
+            width: 100%;
+            height: 1px;
+            background-color: var(--accent);
+            transform: scaleX(0);
+            transform-origin: right;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .nav-link:hover::after,
+        .nav-link.is-active::after {
+            transform: scaleX(1);
+            transform-origin: left;
+        }
+        .nav-link.is-active {
+            color: var(--text);
+        }
+
+        /* Стеклянный хедер при скролле */
+        .header-scrolled {
+            background-color: rgba(13, 13, 12, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--line);
+        }
+
+        /* Карточки портфолио */
+        .project-card img {
+            transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s ease;
+            will-change: transform;
+        }
+        .project-card:hover img {
+            transform: scale(1.06);
+        }
+
+        /* Слайдер До / После */
+        .clay-filter {
+            filter: grayscale(100%) contrast(1.08) brightness(0.92);
+        }
+
+        /* Аккордеон этапов */
+        .accordion-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .accordion-item.is-open .accordion-content {
+            grid-template-rows: 1fr;
+        }
+        .accordion-inner {
+            overflow: hidden;
+        }
+        .accordion-icon {
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .accordion-item.is-open .accordion-icon {
+            transform: rotate(45deg);
+        }
+
+        /* Модальное окно Lightbox */
+        .lightbox {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .lightbox.is-open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .lightbox-panel {
+            transform: translateY(24px) scale(0.98);
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .lightbox.is-open .lightbox-panel {
+            transform: translateY(0) scale(1);
+        }
+
+        /* Кастомный скроллбар */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2A2926;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+
+        /* =========================================================
+           СТИЛИ РЕЖИМА ЗАМЕТОК (FEEDBACK / ANNOTATION MODE)
+           ========================================================= */
+        body.feedback-mode-active,
+        body.feedback-mode-active *:not([data-feedback-ui="true"]):not([data-feedback-ui="true"] *) {
+            cursor: crosshair !important;
+        }
+
+        body.feedback-mode-active .cursor-dot,
+        body.feedback-mode-active .cursor-ring {
+            opacity: 0 !important;
+            visibility: hidden !important;
+        }
+
+        /* Подсветка элемента при наведении в режиме заметок */
+        #fbHighlightOverlay {
+            position: fixed;
+            pointer-events: none;
+            z-index: 99990;
+            border: 1.5px solid #E5B96F;
+            background: rgba(229, 185, 111, 0.08);
+            border-radius: 6px;
+            box-shadow: 0 0 0 1px rgba(13, 13, 12, 0.6), 0 0 24px rgba(229, 185, 111, 0.18);
+            transition: top 0.08s ease-out, left 0.08s ease-out, width 0.08s ease-out, height 0.08s ease-out, opacity 0.15s ease;
+            opacity: 0;
+        }
+
+        #fbHighlightBadge {
+            position: absolute;
+            top: -26px;
+            left: -1px;
+            background: #E5B96F;
+            color: #0D0D0C;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.06em;
+            padding: 3px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Пронумерованные пины на элементах */
+        .fb-pin {
+            position: fixed;
+            z-index: 99991;
+            width: 26px;
+            height: 26px;
+            border-radius: 9999px;
+            background: #E5B96F;
+            color: #0D0D0C;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #0D0D0C;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(229, 185, 111, 0.5);
+            transform: translate(-50%, -50%);
+            cursor: pointer !important;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+        }
+
+        .fb-pin:hover {
+            transform: translate(-50%, -50%) scale(1.18);
+            background: #F2EFE9;
+        }
+
+        /* Пульсация элемента при переходе из списка заметок */
+        @keyframes fbPulseRing {
+            0% { box-shadow: 0 0 0 0 rgba(229, 185, 111, 0.75); }
+            70% { box-shadow: 0 0 0 16px rgba(229, 185, 111, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(229, 185, 111, 0); }
+        }
+        .fb-focus-pulse {
+            outline: 2px solid #E5B96F !important;
+            outline-offset: 4px;
+            animation: fbPulseRing 1s ease-out 2;
+        }
+
+        /* Боковая панель списка заметок */
+        #fbDrawer {
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        #fbDrawer.is-open {
+            transform: translateX(0);
+        }
+
+        /* Всплывающее окно создания/редактирования заметки */
+        #fbPopover {
+            opacity: 0;
+            transform: scale(0.95) translateY(6px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        #fbPopover.is-open {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+            pointer-events: auto;
+        }
+
+        .fb-chip {
+            transition: all 0.18s ease;
+        }
+        .fb-chip.is-selected {
+            background-color: #E5B96F;
+            color: #0D0D0C;
+            border-color: #E5B96F;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body class="selection:bg-bronze/30 selection:text-alabaster">
+
+    <!-- Текстура плёночного зерна -->
+    <div class="film-grain" aria-hidden="true"></div>
+
+    <!-- Кастомный курсор (только для десктопа с мышью) -->
+    <div id="cursorDot" class="cursor-dot hidden" aria-hidden="true"></div>
+    <div id="cursorRing" class="cursor-ring hidden" aria-hidden="true">
+        <span id="cursorLabel" class="cursor-label"></span>
+    </div>
+
+    <!-- Полоса прогресса чтения -->
+    <div id="readingProgress" class="fixed top-0 left-0 h-[2px] bg-bronze z-[9995] w-0 transition-none"></div>
+
+    <!-- Прелоадер -->
+    <div id="preloader" class="preloader">
+        <div class="flex justify-between items-center text-xs font-mono tracking-[0.2em] text-stone uppercase">
+            <span>NK3DART</span>
+            <span>ARCHVIZ / EST. 2019</span>
+        </div>
+        <div class="flex flex-col items-center justify-center my-auto">
+            <div class="font-serif text-5xl sm:text-7xl md:text-8xl font-light tracking-tight text-alabaster">
+                <span id="preloaderCount">0</span><span class="text-bronze text-3xl sm:text-5xl ml-1">%</span>
+            </div>
+            <div class="w-48 sm:w-64 h-[1px] bg-white/10 mt-6 overflow-hidden">
+                <div id="preloaderBar" class="h-full bg-bronze w-0 transition-all duration-75"></div>
+            </div>
+        </div>
+        <div class="flex justify-between items-center text-[11px] font-mono tracking-[0.18em] text-stone uppercase">
+            <span>Загрузка пространства</span>
+            <span>4K / PBR / RAYTRACING</span>
+        </div>
+    </div>
+
+    <!-- Фиксированная верхняя навигация -->
+    <header id="mainHeader" class="fixed top-0 left-0 w-full z-50 transition-all duration-500 border-b border-transparent">
+        <div class="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 h-20 flex items-center justify-between">
+            <!-- Логотип -->
+            <a href="#hero" class="magnetic inline-flex items-center gap-3 group" data-cursor="hover">
+                <span class="w-2 h-2 bg-bronze rounded-full transition-transform duration-300 group-hover:scale-125"></span>
+                <span class="font-mono text-sm tracking-[0.26em] text-alabaster font-medium">NK3DART</span>
+            </a>
+
+            <!-- Навигация (Десктоп) -->
+            <nav class="hidden md:flex items-center gap-10 text-sm text-stone font-light tracking-wide">
+                <a href="#projects" class="nav-link magnetic py-1 transition-colors hover:text-alabaster" data-section="projects" data-cursor="hover">Проекты</a>
+                <a href="#comparison" class="nav-link magnetic py-1 transition-colors hover:text-alabaster" data-section="comparison" data-cursor="hover">Детализация</a>
+                <a href="#process" class="nav-link magnetic py-1 transition-colors hover:text-alabaster" data-section="process" data-cursor="hover">Подход</a>
+                <a href="#contact" class="nav-link magnetic py-1 transition-colors hover:text-alabaster" data-section="contact" data-cursor="hover">Контакты</a>
+            </nav>
+
+            <!-- Кнопка связи / Мобильное меню -->
+            <div class="flex items-center gap-4">
+                <a href="#contact" class="hidden sm:inline-flex magnetic items-center gap-2 px-5 py-2.5 rounded-full border border-hairline bg-white/[0.02] hover:border-bronze/60 hover:bg-bronze/10 text-xs font-mono uppercase tracking-[0.16em] text-alabaster transition-colors" data-cursor="hover">
+                    <span>Обсудить</span>
+                    <span class="text-bronze">→</span>
+                </a>
+                <button id="mobileMenuBtn" class="md:hidden p-2 text-alabaster focus:outline-none" aria-label="Открыть меню">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 8h16M4 16h16"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Мобильное выпадающее меню -->
+        <div id="mobileMenu" class="md:hidden hidden bg-obsidian/95 backdrop-blur-xl border-b border-hairline px-6 py-8">
+            <div class="flex flex-col gap-6 font-serif text-3xl font-light">
+                <a href="#projects" class="mobile-nav-link text-alabaster hover:text-bronze transition-colors">01 / Проекты</a>
+                <a href="#comparison" class="mobile-nav-link text-alabaster hover:text-bronze transition-colors">02 / Детализация</a>
+                <a href="#process" class="mobile-nav-link text-alabaster hover:text-bronze transition-colors">03 / Подход</a>
+                <a href="#contact" class="mobile-nav-link text-alabaster hover:text-bronze transition-colors">04 / Контакты</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Вертикальный индикатор секций справа (Десктоп) -->
+    <aside class="fixed right-6 lg:right-8 top-1/2 -translate-y-1/2 z-40 hidden xl:flex flex-col items-end gap-5" aria-label="Навигация по секциям">
+        <a href="#projects" class="section-dot group flex items-center gap-3" data-target="projects" data-cursor="hover">
+            <span class="font-mono text-[10px] tracking-[0.2em] text-stone group-hover:text-alabaster transition-colors">01</span>
+            <span class="dot-line w-4 h-[1px] bg-white/20 transition-all duration-300 group-hover:w-7 group-hover:bg-bronze"></span>
+        </a>
+        <a href="#comparison" class="section-dot group flex items-center gap-3" data-target="comparison" data-cursor="hover">
+            <span class="font-mono text-[10px] tracking-[0.2em] text-stone group-hover:text-alabaster transition-colors">02</span>
+            <span class="dot-line w-4 h-[1px] bg-white/20 transition-all duration-300 group-hover:w-7 group-hover:bg-bronze"></span>
+        </a>
+        <a href="#process" class="section-dot group flex items-center gap-3" data-target="process" data-cursor="hover">
+            <span class="font-mono text-[10px] tracking-[0.2em] text-stone group-hover:text-alabaster transition-colors">03</span>
+            <span class="dot-line w-4 h-[1px] bg-white/20 transition-all duration-300 group-hover:w-7 group-hover:bg-bronze"></span>
+        </a>
+        <a href="#contact" class="section-dot group flex items-center gap-3" data-target="contact" data-cursor="hover">
+            <span class="font-mono text-[10px] tracking-[0.2em] text-stone group-hover:text-alabaster transition-colors">04</span>
+            <span class="dot-line w-4 h-[1px] bg-white/20 transition-all duration-300 group-hover:w-7 group-hover:bg-bronze"></span>
+        </a>
+    </aside>
+
+    <main>
+        <!-- =========================================================
+             HERO СЕКЦИЯ (100VH)
+             ========================================================= -->
+        <section id="hero" class="relative min-h-screen flex items-end pb-16 sm:pb-24 pt-32 overflow-hidden">
+            <!-- Фоновое фото с параллаксом -->
+            <div class="absolute inset-0 z-0 overflow-hidden bg-gradient-to-br from-[#191816] via-[#0D0D0C] to-[#080807]">
+                <img 
+                    id="heroParallaxImg"
+                    src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=2000&q=85" 
+                    alt="Минималистичная архитектура в вечернем свете"
+                    onerror="this.style.opacity='0'"
+                    class="w-full h-[115%] object-cover object-center opacity-55 scale-105 will-change-transform"
+                >
+                <!-- Кинематографичное затемнение -->
+                <div class="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/55 to-obsidian/30"></div>
+                <div class="absolute inset-0 bg-gradient-to-r from-obsidian/80 via-transparent to-obsidian/40"></div>
+            </div>
+
+            <div class="relative z-10 max-w-[1440px] w-full mx-auto px-6 sm:px-10 lg:px-14">
+                <div class="max-w-4xl">
+                    <!-- Надзаголовок -->
+                    <div class="reveal-mask mb-6">
+                        <div class="hero-reveal reveal-line flex items-center gap-4 text-xs font-mono uppercase tracking-[0.22em] text-bronze">
+                            <span>Архитектурная и интерьерная визуализация</span>
+                            <span class="w-8 h-[1px] bg-bronze/50"></span>
+                            <span class="text-stone">Екатеринбург</span>
+                        </div>
+                    </div>
+
+                    <!-- Главный журнальный заголовок -->
+                    <h1 class="font-serif font-light text-5xl sm:text-7xl lg:text-[5.5rem] leading-[1.03] tracking-[-0.02em] text-alabaster mb-8">
+                        <span class="reveal-mask">
+                            <span class="hero-reveal reveal-line" style="transition-delay: 0.08s;">Архитектура, интерьер</span>
+                        </span>
+                        <span class="reveal-mask">
+                            <span class="hero-reveal reveal-line" style="transition-delay: 0.16s;">
+                                и <em class="italic font-light text-bronze">тишина</em> света
+                            </span>
+                        </span>
+                    </h1>
+
+                    <!-- Описание и кнопка -->
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-8 pt-4 border-t border-hairline">
+                        <p class="hero-reveal reveal-up text-stone text-base sm:text-lg font-light leading-relaxed max-w-xl" style="transition-delay: 0.25s;">
+                            Создаю фотореалистичную 3D-визуализацию частных интерьеров и архитектуры для дизайнеров и архитекторов. Точно передаю геометрию пространства, тактильность материалов и живой свет.
+                        </p>
+
+                        <div class="hero-reveal reveal-up shrink-0" style="transition-delay: 0.32s;">
+                            <a href="#projects" class="magnetic group inline-flex items-center gap-4 px-7 py-4 rounded-full bg-alabaster text-obsidian hover:bg-bronze transition-colors duration-300" data-cursor="hover">
+                                <span class="font-mono text-xs uppercase tracking-[0.18em] font-medium">Смотреть проекты</span>
+                                <span class="w-6 h-6 rounded-full bg-obsidian/10 flex items-center justify-center transition-transform duration-300 group-hover:translate-y-0.5">↓</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             РАЗДЕЛ 01: ИЗБРАННЫЕ ПРОЕКТЫ (ПОРТФОЛИО)
+             ========================================================= -->
+        <section id="projects" class="py-24 sm:py-32 lg:py-40 border-t border-hairline">
+            <div class="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14">
+                
+                <!-- Шапка раздела и фильтры -->
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-16 sm:mb-24">
+                    <div class="reveal-up">
+                        <div class="font-mono text-xs tracking-[0.22em] text-bronze uppercase mb-4">01 / Портфолио</div>
+                        <h2 class="font-serif font-light text-4xl sm:text-5xl lg:text-6xl tracking-tight text-alabaster">
+                            Избранные <em class="italic text-stone">проекты</em>
+                        </h2>
+                    </div>
+
+                    <!-- Кнопки фильтрации -->
+                    <div class="reveal-up flex flex-wrap items-center gap-2 sm:gap-3" id="filterButtons">
+                        <button class="filter-btn magnetic active px-5 py-2.5 rounded-full text-xs font-mono uppercase tracking-[0.15em] border border-bronze bg-bronze text-obsidian transition-all duration-300" data-filter="all" data-cursor="hover">
+                            Все (6)
+                        </button>
+                        <button class="filter-btn magnetic px-5 py-2.5 rounded-full text-xs font-mono uppercase tracking-[0.15em] border border-hairline text-stone hover:border-alabaster/40 hover:text-alabaster transition-all duration-300" data-filter="interiors" data-cursor="hover">
+                            Интерьеры
+                        </button>
+                        <button class="filter-btn magnetic px-5 py-2.5 rounded-full text-xs font-mono uppercase tracking-[0.15em] border border-hairline text-stone hover:border-alabaster/40 hover:text-alabaster transition-all duration-300" data-filter="exteriors" data-cursor="hover">
+                            Экстерьеры
+                        </button>
+                        <button class="filter-btn magnetic px-5 py-2.5 rounded-full text-xs font-mono uppercase tracking-[0.15em] border border-hairline text-stone hover:border-alabaster/40 hover:text-alabaster transition-all duration-300" data-filter="commercial" data-cursor="hover">
+                            Коммерция
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Асимметричная журнальная сетка -->
+                <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-12 gap-y-16 md:gap-x-10 lg:gap-x-14 items-start">
+                    <!-- Карточки рендерятся динамически через JS для идеальной фильтрации и Lightbox -->
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             РАЗДЕЛ 02: СВЕТ И МАТЕРИАЛ (СЛАЙДЕР ДО / ПОСЛЕ)
+             ========================================================= -->
+        <section id="comparison" class="py-24 sm:py-32 lg:py-40 border-t border-hairline bg-surface/40">
+            <div class="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14">
+                
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 mb-14 sm:mb-20 items-end">
+                    <div class="lg:col-span-7 reveal-up">
+                        <div class="font-mono text-xs tracking-[0.22em] text-bronze uppercase mb-4">02 / Детализация</div>
+                        <h2 class="font-serif font-light text-4xl sm:text-5xl lg:text-6xl tracking-tight text-alabaster">
+                            Свет и <em class="italic text-bronze">материал</em>
+                        </h2>
+                    </div>
+                    <div class="lg:col-span-5 reveal-up">
+                        <p class="text-stone font-light leading-relaxed text-sm sm:text-base">
+                            От чистой геометрии в сером материале до финального кадра с живым светом и тактильными фактурами. Потяните ползунок, чтобы сравнить этап сборки и готовый рендер.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Интерактивный контейнер сравнения -->
+                <div 
+                    id="compareContainer" 
+                    class="reveal-up relative w-full aspect-[16/10] sm:aspect-[16/9] rounded-2xl overflow-hidden border border-hairline select-none touch-none bg-obsidian"
+                    data-cursor="drag"
+                >
+                    <!-- Правый слой: Финальный рендер (Фон) -->
+                    <img 
+                        src="https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1800&q=85" 
+                        alt="Финальный рендер интерьера"
+                        onerror="this.src='https://placehold.co/1800x1000/1c1915/C8A97E?text=FINAL+RENDER'"
+                        class="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    >
+                    
+                    <!-- Левый слой: Геометрия и свет (Clay) с клиппингом -->
+                    <div id="compareOverlay" class="absolute inset-0 overflow-hidden pointer-events-none" style="clip-path: inset(0 50% 0 0);">
+                        <img 
+                            src="https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1800&q=85" 
+                            alt="Clay рендер геометрии и света"
+                            onerror="this.src='https://placehold.co/1800x1000/222222/9A958C?text=CLAY+RENDER'"
+                            class="w-full h-full object-cover clay-filter"
+                        >
+                        <!-- Лёгкая сетка-подсказка на Clay-слое -->
+                        <div class="absolute inset-0 bg-black/15"></div>
+                    </div>
+
+                    <!-- Подписи углов -->
+                    <div class="absolute top-4 left-4 sm:top-6 sm:left-6 z-10 px-3.5 py-1.5 rounded-full bg-obsidian/75 backdrop-blur-md border border-hairline pointer-events-none">
+                        <span class="font-mono text-[10px] sm:text-xs uppercase tracking-[0.16em] text-alabaster">Геометрия и свет (Clay)</span>
+                    </div>
+                    <div class="absolute top-4 right-4 sm:top-6 sm:right-6 z-10 px-3.5 py-1.5 rounded-full bg-obsidian/75 backdrop-blur-md border border-bronze/40 pointer-events-none">
+                        <span class="font-mono text-[10px] sm:text-xs uppercase tracking-[0.16em] text-bronze">Финальный рендер</span>
+                    </div>
+
+                    <!-- Линия-разделитель и ползунок -->
+                    <div id="compareHandle" class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1px] bg-alabaster/80 z-20 pointer-events-none">
+                        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-obsidian/90 border border-bronze flex items-center justify-center shadow-2xl backdrop-blur-md">
+                            <svg class="w-4 h-4 text-bronze" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M8 9l-3 3 3 3m8-6l3 3-3 3"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Технические параметры под слайдером -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-6 mt-8 pt-8 border-t border-hairline font-mono text-xs">
+                    <div>
+                        <div class="text-stone uppercase tracking-[0.15em] mb-1">Движок</div>
+                        <div class="text-alabaster">Corona Render 15</div>
+                    </div>
+                    <div>
+                        <div class="text-stone uppercase tracking-[0.15em] mb-1">Разрешение</div>
+                        <div class="text-alabaster">6000 × 3375 px</div>
+                    </div>
+                    <div>
+                        <div class="text-stone uppercase tracking-[0.15em] mb-1">Освещение</div>
+                        <div class="text-alabaster">HDRI + Corona Sun</div>
+                    </div>
+                    <div>
+                        <div class="text-stone uppercase tracking-[0.15em] mb-1">Полигонаж</div>
+                        <div class="text-alabaster">18.4M Полигонов</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             РАЗДЕЛ 03: ПОДХОД И ЭТАПЫ
+             ========================================================= -->
+        <section id="process" class="py-24 sm:py-32 lg:py-40 border-t border-hairline">
+            <div class="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14">
+                
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
+                    <!-- Левая колонка: Заголовок -->
+                    <div class="lg:col-span-4 reveal-up">
+                        <div class="font-mono text-xs tracking-[0.22em] text-bronze uppercase mb-4">03 / Подход</div>
+                        <h2 class="font-serif font-light text-4xl sm:text-5xl tracking-tight text-alabaster mb-6">
+                            Точность в <em class="italic text-stone">каждом</em> кадре
+                        </h2>
+                        <p class="text-stone font-light text-sm sm:text-base leading-relaxed">
+                            Прозрачный пайплайн из четырёх этапов гарантирует, что архитекторы и дизайнеры получат предсказуемый результат в срок — без лишних итераций и сюрпризов.
+                        </p>
+                    </div>
+
+                    <!-- Правая колонка: 4 пронумерованные строки -->
+                    <div class="lg:col-span-8 divide-y divide-hairline border-y border-hairline reveal-up" id="processAccordion">
+                        
+                        <!-- Этап 01 -->
+                        <div class="accordion-item is-open group">
+                            <button class="accordion-trigger w-full py-7 sm:py-8 flex items-center justify-between text-left gap-6" data-cursor="hover">
+                                <div class="flex items-baseline gap-6 sm:gap-10">
+                                    <span class="font-mono text-xs sm:text-sm text-bronze tracking-[0.2em]">01</span>
+                                    <span class="font-serif text-2xl sm:text-3xl lg:text-4xl font-light text-alabaster group-hover:text-bronze transition-colors duration-300">Брифинг и ракурсы</span>
+                                </div>
+                                <span class="accordion-icon w-8 h-8 rounded-full border border-hairline flex items-center justify-center text-stone group-hover:border-bronze group-hover:text-bronze shrink-0">
+                                    +
+                                </span>
+                            </button>
+                            <div class="accordion-content">
+                                <div class="accordion-inner">
+                                    <div class="pb-8 pl-12 sm:pl-16 pr-4 max-w-2xl text-stone font-light leading-relaxed text-sm sm:text-base">
+                                        Изучаю чертежи, планировки, мудборд, ведомости отделки и задачу проекта. Выставляю основные камеры и отправляю рабочие превью на утверждение.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Этап 02 -->
+                        <div class="accordion-item group">
+                            <button class="accordion-trigger w-full py-7 sm:py-8 flex items-center justify-between text-left gap-6" data-cursor="hover">
+                                <div class="flex items-baseline gap-6 sm:gap-10">
+                                    <span class="font-mono text-xs sm:text-sm text-bronze tracking-[0.2em]">02</span>
+                                    <span class="font-serif text-2xl sm:text-3xl lg:text-4xl font-light text-alabaster group-hover:text-bronze transition-colors duration-300">Геометрия и детализация</span>
+                                </div>
+                                <span class="accordion-icon w-8 h-8 rounded-full border border-hairline flex items-center justify-center text-stone group-hover:border-bronze group-hover:text-bronze shrink-0">
+                                    +
+                                </span>
+                            </button>
+                            <div class="accordion-content">
+                                <div class="accordion-inner">
+                                    <div class="pb-8 pl-12 sm:pl-16 pr-4 max-w-2xl text-stone font-light leading-relaxed text-sm sm:text-base">
+                                        Прорабатываю архитектурные узлы и интерьерные детали: фасады, примыкания, свет, мебель и декор. При необходимости самостоятельно выполняю 3D-моделирование нестандартных элементов.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Этап 03 -->
+                        <div class="accordion-item group">
+                            <button class="accordion-trigger w-full py-7 sm:py-8 flex items-center justify-between text-left gap-6" data-cursor="hover">
+                                <div class="flex items-baseline gap-6 sm:gap-10">
+                                    <span class="font-mono text-xs sm:text-sm text-bronze tracking-[0.2em]">03</span>
+                                    <span class="font-serif text-2xl sm:text-3xl lg:text-4xl font-light text-alabaster group-hover:text-bronze transition-colors duration-300">Материалы и фактуры</span>
+                                </div>
+                                <span class="accordion-icon w-8 h-8 rounded-full border border-hairline flex items-center justify-center text-stone group-hover:border-bronze group-hover:text-bronze shrink-0">
+                                    +
+                                </span>
+                            </button>
+                            <div class="accordion-content">
+                                <div class="accordion-inner">
+                                    <div class="pb-8 pl-12 sm:pl-16 pr-4 max-w-2xl text-stone font-light leading-relaxed text-sm sm:text-base">
+                                        Создаю реалистичные PBR-материалы с естественными отражениями, микрорельефом и живой фактурой дерева, камня, ткани и металла.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Этап 04 -->
+                        <div class="accordion-item group">
+                            <button class="accordion-trigger w-full py-7 sm:py-8 flex items-center justify-between text-left gap-6" data-cursor="hover">
+                                <div class="flex items-baseline gap-6 sm:gap-10">
+                                    <span class="font-mono text-xs sm:text-sm text-bronze tracking-[0.2em]">04</span>
+                                    <span class="font-serif text-2xl sm:text-3xl lg:text-4xl font-light text-alabaster group-hover:text-bronze transition-colors duration-300">Постобработка</span>
+                                </div>
+                                <span class="accordion-icon w-8 h-8 rounded-full border border-hairline flex items-center justify-center text-stone group-hover:border-bronze group-hover:text-bronze shrink-0">
+                                    +
+                                </span>
+                            </button>
+                            <div class="accordion-content">
+                                <div class="accordion-inner">
+                                    <div class="pb-8 pl-12 sm:pl-16 pr-4 max-w-2xl text-stone font-light leading-relaxed text-sm sm:text-base">
+                                        Выполняю аккуратную цветокоррекцию, балансирую свет и контраст, подчёркиваю глубину кадра и подготавливаю финальные рендеры к презентации.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             РАЗДЕЛ 04: ОБСУДИТЬ ПРОЕКТ И ФУТЕР
+             ========================================================= -->
+        <section id="contact" class="py-24 sm:py-32 lg:py-40 border-t border-hairline bg-surface/30">
+            <div class="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14">
+                
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-16">
+                    <!-- Левая колонка: Контакты и копирование email -->
+                    <div class="lg:col-span-5 reveal-up flex flex-col justify-between">
+                        <div>
+                            <div class="font-mono text-xs tracking-[0.22em] text-bronze uppercase mb-4">04 / Контакты</div>
+                            <h2 class="font-serif font-light text-4xl sm:text-5xl lg:text-6xl tracking-tight text-alabaster mb-6">
+                                Обсудить <em class="italic text-bronze">проект</em>
+                            </h2>
+                            <p class="text-stone font-light leading-relaxed mb-10 max-w-md">
+                                Расскажите о вашей задаче, сроках и объёме. Подготовлю расчёт стоимости и предложу удобный график работы в течение дня.
+                            </p>
+
+                            <!-- Кнопка копирования email -->
+                            <div class="mb-10">
+                                <div class="font-mono text-[11px] uppercase tracking-[0.18em] text-stone mb-3">Прямая связь (нажмите, чтобы скопировать)</div>
+                                <button 
+                                    id="copyEmailBtn" 
+                                    type="button"
+                                    class="magnetic group inline-flex items-center gap-4 px-6 py-4 rounded-xl bg-obsidian border border-hairline hover:border-bronze/60 transition-all duration-300"
+                                    data-cursor="hover"
+                                >
+                                    <span data-email-slot class="font-serif text-2xl sm:text-3xl text-alabaster group-hover:text-bronze transition-colors">nk3dart [at] yandex.ru</span>
+                                    <svg class="w-4 h-4 text-stone group-hover:text-bronze transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-6 pt-8 border-t border-hairline text-xs font-mono text-stone">
+                            <div>
+                                <div class="uppercase tracking-[0.16em] text-alabaster mb-1">Локация</div>
+                                <div>Екатеринбург</div>
+                            </div>
+                            <div>
+                                <div class="uppercase tracking-[0.16em] text-alabaster mb-1">Часы работы</div>
+                                <div>Пн — Пт, 10:00 — 19:00</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Правая колонка: Форма обратной связи -->
+                    <div class="lg:col-span-7 reveal-up">
+                        <div class="p-8 sm:p-10 lg:p-12 rounded-2xl bg-obsidian border border-hairline relative overflow-hidden">
+                            
+                            <form id="contactForm" class="space-y-7" novalidate>
+                                <!-- Многоуровневая невидимая защита от спам-ботов (Honeypot) -->
+                                <input type="checkbox" name="botcheck" id="botcheck" class="hidden" style="display: none;" tabindex="-1" autocomplete="off">
+                                <input type="text" name="company_website" id="companyWebsite" style="position: absolute; left: -9999px; top: -9999px; opacity: 0; pointer-events: none;" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-7">
+                                    <div>
+                                        <label for="nameInput" class="block font-mono text-[11px] uppercase tracking-[0.18em] text-stone mb-2">Ваше имя *</label>
+                                        <input 
+                                            id="nameInput" 
+                                            type="text" 
+                                            required
+                                            placeholder="Александр Волков"
+                                            class="w-full bg-transparent border-b border-hairline focus:border-bronze py-3 text-alabaster placeholder-stone/40 outline-none transition-colors font-light"
+                                        >
+                                        <p class="error-msg hidden text-xs text-red-400/90 mt-1.5 font-mono">Пожалуйста, введите имя (минимум 2 символа)</p>
+                                    </div>
+                                    <div>
+                                        <label for="emailInput" class="block font-mono text-[11px] uppercase tracking-[0.18em] text-stone mb-2">Email *</label>
+                                        <input 
+                                            id="emailInput" 
+                                            type="email" 
+                                            required
+                                            placeholder="name@studio.com"
+                                            class="w-full bg-transparent border-b border-hairline focus:border-bronze py-3 text-alabaster placeholder-stone/40 outline-none transition-colors font-light"
+                                        >
+                                        <p class="error-msg hidden text-xs text-red-400/90 mt-1.5 font-mono">Введите корректный email</p>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label for="messageInput" class="block font-mono text-[11px] uppercase tracking-[0.18em] text-stone mb-2">О проекте *</label>
+                                    <textarea 
+                                        id="messageInput" 
+                                        rows="4" 
+                                        required
+                                        placeholder="Тип объекта, площадь, желаемые сроки и количество ракурсов..."
+                                        class="w-full bg-transparent border-b border-hairline focus:border-bronze py-3 text-alabaster placeholder-stone/40 outline-none transition-colors font-light resize-none"
+                                    ></textarea>
+                                    <p class="error-msg hidden text-xs text-red-400/90 mt-1.5 font-mono">Расскажите кратко о задаче (минимум 10 символов)</p>
+                                </div>
+
+                                <!-- Чекбокс согласия на обработку персональных данных -->
+                                <div>
+                                    <label class="flex items-start gap-3.5 cursor-pointer group select-none" data-cursor="hover">
+                                        <span class="relative flex items-center justify-center w-5 h-5 mt-0.5 shrink-0">
+                                            <input 
+                                                id="consentCheckbox" 
+                                                type="checkbox" 
+                                                required
+                                                class="peer sr-only"
+                                            >
+                                            <span class="w-5 h-5 rounded border border-hairline bg-white/[0.02] peer-checked:bg-bronze peer-checked:border-bronze group-hover:border-bronze/70 transition-all duration-200 flex items-center justify-center">
+                                                <svg class="w-3 h-3 text-obsidian opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                                                </svg>
+                                            </span>
+                                            <svg class="w-3 h-3 text-obsidian absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                                            </svg>
+                                        </span>
+                                        <span class="text-xs text-stone font-light leading-relaxed">
+                                            Я согласен(на) на 
+                                            <button type="button" id="openPrivacyFromForm" class="text-alabaster underline underline-offset-4 decoration-bronze/60 hover:text-bronze transition-colors" data-cursor="hover">
+                                                обработку персональных данных
+                                            </button>
+                                        </span>
+                                    </label>
+                                    <p id="consentError" class="hidden text-xs text-red-400/90 mt-1.5 ml-8 font-mono">Необходимо согласие на обработку данных</p>
+                                </div>
+
+                                <!-- Сообщение об ошибке отправки / лимите частоты -->
+                                <div id="formStatusError" class="hidden px-4 py-3 rounded-xl bg-red-500/10 border border-red-400/30 text-xs font-mono text-red-300 leading-relaxed"></div>
+
+                                <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-end gap-4">
+                                    <button 
+                                        id="submitBtn"
+                                        type="submit" 
+                                        class="magnetic inline-flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-alabaster text-obsidian hover:bg-bronze disabled:opacity-60 disabled:pointer-events-none transition-colors duration-300 font-mono text-xs uppercase tracking-[0.18em] font-medium"
+                                        data-cursor="hover"
+                                    >
+                                        <svg id="submitSpinner" class="hidden animate-spin w-4 h-4 text-obsidian" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                        </svg>
+                                        <span id="submitBtnText">Отправить запрос</span>
+                                        <span id="submitBtnArrow">→</span>
+                                    </button>
+                                </div>
+                            </form>
+
+                            <!-- Анимированное состояние успешной отправки -->
+                            <div id="formSuccess" class="hidden absolute inset-0 bg-obsidian/95 backdrop-blur-md flex flex-col items-center justify-center text-center p-8 transition-opacity duration-500">
+                                <div class="w-16 h-16 rounded-full border border-bronze flex items-center justify-center text-bronze text-2xl mb-6">✓</div>
+                                <h3 id="formSuccessTitle" class="font-serif text-3xl sm:text-4xl font-light text-alabaster mb-3">Запрос отправлен!</h3>
+                                <p id="formSuccessDesc" class="text-stone font-light max-w-md mb-8 leading-relaxed text-sm sm:text-base">
+                                    Отвечу на указанную почту в ближайшее время.
+                                </p>
+                                <button id="resetFormBtn" type="button" class="magnetic px-6 py-3 rounded-full border border-hairline hover:border-bronze text-xs font-mono uppercase tracking-[0.16em] text-alabaster transition-colors" data-cursor="hover">
+                                    Отправить ещё одно сообщение
+                                </button>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Футер -->
+    <footer class="border-t border-hairline py-10 bg-obsidian">
+        <div class="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 flex flex-col sm:flex-row items-center justify-between gap-6 text-xs font-mono text-stone">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-6 gap-y-2">
+                <span class="tracking-[0.2em] uppercase">© 2026 NK3DART</span>
+                <button type="button" id="openPrivacyFromFooter" class="hover:text-bronze underline underline-offset-4 decoration-white/15 hover:decoration-bronze transition-colors" data-cursor="hover">
+                    Политика конфиденциальности
+                </button>
+            </div>
+            <div class="flex items-center gap-8 uppercase tracking-[0.15em]">
+                <a href="https://www.behance.net/nk3d" target="_blank" rel="noopener noreferrer" class="hover:text-bronze transition-colors" data-cursor="hover">Behance</a>
+                <a href="https://www.instagram.com/nk3dart/?hl=ru" target="_blank" rel="noopener noreferrer" class="hover:text-bronze transition-colors" data-cursor="hover">Instagram</a>
+                <a href="https://t.me/GunaevN" target="_blank" rel="noopener noreferrer" class="hover:text-bronze transition-colors" data-cursor="hover">Telegram</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =========================================================
+         МОДАЛЬНОЕ ОКНО ПРОЕКТА (LIGHTBOX)
+         ========================================================= -->
+    <div id="lightbox" class="lightbox fixed inset-0 z-[9996] bg-obsidian/92 backdrop-blur-xl flex items-center justify-center p-4 sm:p-8" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="lightbox-panel relative w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-2xl bg-surface border border-hairline shadow-2xl">
+            
+            <!-- Кнопка закрытия -->
+            <button id="closeLightbox" class="magnetic absolute top-4 right-4 sm:top-6 sm:right-6 z-20 w-11 h-11 rounded-full bg-obsidian/80 border border-hairline hover:border-bronze text-alabaster flex items-center justify-center transition-colors" aria-label="Закрыть" data-cursor="hover">
+                ✕
+            </button>
+
+            <!-- Крупное изображение -->
+            <div class="w-full aspect-[16/10] bg-obsidian overflow-hidden">
+                <img id="lbImage" src="" alt="" class="w-full h-full object-cover">
+            </div>
+
+            <!-- Информация о проекте -->
+            <div class="p-6 sm:p-10">
+                <div class="flex flex-wrap items-center gap-4 text-xs font-mono uppercase tracking-[0.18em] text-bronze mb-3">
+                    <span id="lbIndex">01</span>
+                    <span>/</span>
+                    <span id="lbCategory">Интерьеры</span>
+                    <span>•</span>
+                    <span id="lbYear" class="text-stone">2025</span>
+                </div>
+
+                <h3 id="lbTitle" class="font-serif text-3xl sm:text-5xl font-light text-alabaster mb-5">Название проекта</h3>
+                <p id="lbDesc" class="text-stone font-light leading-relaxed max-w-3xl mb-8 text-sm sm:text-base"></p>
+
+                <!-- Характеристики -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-6 border-t border-hairline font-mono text-xs">
+                    <div>
+                        <div class="text-stone uppercase tracking-[0.14em] mb-1">Площадь</div>
+                        <div id="lbArea" class="text-alabaster">—</div>
+                    </div>
+                    <div>
+                        <div class="text-stone uppercase tracking-[0.14em] mb-1">Локация</div>
+                        <div id="lbLocation" class="text-alabaster">—</div>
+                    </div>
+                    <div>
+                        <div class="text-stone uppercase tracking-[0.14em] mb-1">Освещение</div>
+                        <div id="lbLighting" class="text-alabaster">—</div>
+                    </div>
+                    <div>
+                        <div class="text-stone uppercase tracking-[0.14em] mb-1">Год</div>
+                        <div id="lbYearSpec" class="text-alabaster">—</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Всплывающее уведомление (Toast) -->
+    <div id="toast" class="fixed bottom-6 right-6 z-[9997] px-5 py-3.5 rounded-xl bg-surface border border-bronze/50 text-alabaster font-mono text-xs tracking-[0.12em] shadow-2xl flex items-center gap-3 translate-y-16 opacity-0 pointer-events-none transition-all duration-400">
+        <span class="w-2 h-2 rounded-full bg-bronze"></span>
+        <span id="toastText">Email скопирован в буфер обмена</span>
+    </div>
+
+    <!-- =========================================================
+         СТРАНИЦА ПОЛИТИКИ КОНФИДЕНЦИАЛЬНОСТИ (152-ФЗ)
+         ========================================================= -->
+    <div id="privacy-page" class="fixed inset-0 z-[9998] bg-obsidian text-alabaster hidden overflow-y-auto scroll-smooth" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+        <!-- Липкая верхняя панель -->
+        <div class="sticky top-0 z-20 bg-obsidian/90 backdrop-blur-xl border-b border-hairline">
+            <div class="max-w-4xl mx-auto px-6 sm:px-10 h-20 flex items-center justify-between gap-4">
+                <button type="button" id="closePrivacyBack" class="magnetic inline-flex items-center gap-2.5 text-xs font-mono uppercase tracking-[0.16em] text-stone hover:text-bronze transition-colors" data-cursor="hover">
+                    <span>←</span>
+                    <span>Вернуться на сайт</span>
+                </button>
+                <button type="button" id="closePrivacyX" class="magnetic w-10 h-10 rounded-full border border-hairline hover:border-bronze text-alabaster flex items-center justify-center transition-colors" aria-label="Закрыть" data-cursor="hover">
+                    ×
+                </button>
+            </div>
+        </div>
+
+        <!-- Содержимое Политики -->
+        <article class="max-w-4xl mx-auto px-6 sm:px-10 py-14 sm:py-20">
+            <div class="font-mono text-xs uppercase tracking-[0.22em] text-bronze mb-4">NK3DART · 152-ФЗ</div>
+            <h1 id="privacyTitle" class="font-serif text-4xl sm:text-5xl lg:text-6xl font-light text-alabaster tracking-tight mb-6">
+                Политика конфиденциальности
+            </h1>
+            <p class="text-xs font-mono text-stone uppercase tracking-[0.14em] pb-10 mb-10 border-b border-hairline">
+                Оператор: NK3DART, г. Екатеринбург · Контакт: <span data-email-slot>nk3dart [at] yandex.ru</span>
+            </p>
+
+            <div class="space-y-10 text-stone font-light leading-relaxed text-sm sm:text-base">
+                <section>
+                    <h2 class="font-serif text-2xl sm:text-3xl font-light text-alabaster mb-3">1. Общие положения</h2>
+                    <p>
+                        Настоящая Политика конфиденциальности определяет порядок обработки и защиты персональных данных пользователей сайта NK3DART в соответствии с требованиями Федерального закона № 152-ФЗ «О персональных данных». Отправляя заявку через форму обратной связи, пользователь выражает согласие с условиями данной Политики.
+                    </p>
+                </section>
+
+                <section>
+                    <h2 class="font-serif text-2xl sm:text-3xl font-light text-alabaster mb-3">2. Какие данные собираются</h2>
+                    <p class="mb-3">При заполнении формы обратной связи на сайте пользователь добровольно предоставляет следующие данные:</p>
+                    <ul class="list-disc pl-5 space-y-1.5 text-alabaster/90">
+                        <li>Имя (или обращение);</li>
+                        <li>Адрес электронной почты (Email);</li>
+                        <li>Сведения о проекте, указанные в поле «О проекте».</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2 class="font-serif text-2xl sm:text-3xl font-light text-alabaster mb-3">3. Цели обработки данных</h2>
+                    <p>
+                        Персональные данные используются исключительно для обратной связи с пользователем, обсуждения деталей задачи, подготовки расчёта стоимости и сроков выполнения 3D-визуализации. Данные не используются для рекламных рассылок.
+                    </p>
+                </section>
+
+                <section>
+                    <h2 class="font-serif text-2xl sm:text-3xl font-light text-alabaster mb-3">4. Хранение и защита данных</h2>
+                    <p>
+                        Оператор принимает необходимые организационные и технические меры для защиты персональных данных от неправомерного доступа. Данные не передаются третьим лицам, за исключением технических сервисов, обеспечивающих доставку электронного сообщения на почту оператора (<span data-email-slot class="font-mono text-xs text-alabaster">nk3dart [at] yandex.ru</span>).
+                    </p>
+                </section>
+
+                <section>
+                    <h2 class="font-serif text-2xl sm:text-3xl font-light text-alabaster mb-3">5. Отзыв согласия и удаление данных</h2>
+                    <p>
+                        Пользователь вправе в любой момент запросить уточнение, блокировку или полное удаление своих персональных данных, направив письмо в свободной форме на адрес <a data-email-slot data-email-link href="#contact" class="text-bronze underline underline-offset-4 hover:text-alabaster transition-colors">nk3dart [at] yandex.ru</a>. Запрос обрабатывается в течение 3 рабочих дней.
+                    </p>
+                </section>
+            </div>
+        </article>
+    </div>
+
+    <!-- =========================================================
+         ВСТРОЕННЫЙ «РЕЖИМ ЗАМЕТОК» (FEEDBACK / ANNOTATION MODE)
+         ========================================================= -->
+    <!-- Верхняя плашка-подсказка -->
+    <div id="fbBanner" data-feedback-ui="true" class="fixed top-0 left-0 right-0 z-[99993] bg-[#161512]/95 backdrop-blur-md border-b border-[#E5B96F]/40 px-4 py-2.5 flex items-center justify-center gap-3 text-xs font-mono text-[#F2EFE9] -translate-y-full transition-transform duration-300">
+        <span class="w-2 h-2 rounded-full bg-[#E5B96F] animate-pulse shrink-0"></span>
+        <span class="text-center">Режим заметок активен: кликни по любому тексту, кнопке, картинке или блоку, чтобы оставить правку <span class="text-[#9A958C]">(Esc — выход)</span></span>
+    </div>
+
+    <!-- Рамка подсветки при наведении -->
+    <div id="fbHighlightOverlay" data-feedback-ui="true" aria-hidden="true">
+        <div id="fbHighlightBadge" data-feedback-ui="true">Элемент</div>
+    </div>
+
+    <!-- Слой пронумерованных пинов -->
+    <div id="fbPinsLayer" data-feedback-ui="true" class="fixed inset-0 pointer-events-none z-[99991] hidden"></div>
+
+    <!-- Всплывающее окно (Popover) для добавления/редактирования заметки -->
+    <div id="fbPopover" data-feedback-ui="true" class="fixed z-[99995] w-[320px] sm:w-[360px] rounded-2xl bg-[#141412]/98 backdrop-blur-xl border border-[#E5B96F]/45 shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-5 text-[#F2EFE9]">
+        <div class="flex items-start justify-between gap-3 mb-3">
+            <div class="min-w-0">
+                <div id="fbPopMeta" class="font-mono text-[10px] uppercase tracking-[0.14em] text-[#E5B96F] truncate">Секция · Элемент</div>
+                <div id="fbPopSnippet" class="text-xs text-[#9A958C] italic truncate mt-0.5">«Фрагмент текста»</div>
+            </div>
+            <button id="fbPopClose" type="button" class="w-7 h-7 rounded-full border border-white/10 hover:border-[#E5B96F] text-[#9A958C] hover:text-[#F2EFE9] flex items-center justify-center text-xs shrink-0 transition-colors" title="Закрыть">✕</button>
+        </div>
+
+        <!-- Быстрые чипсы-теги -->
+        <div id="fbChips" class="flex flex-wrap gap-1.5 mb-3.5">
+            <button type="button" class="fb-chip px-2.5 py-1 rounded-full text-[11px] font-mono border border-white/15 text-[#9A958C] hover:border-[#E5B96F]/60 hover:text-[#F2EFE9]" data-tag="Изменить текст">Изменить текст</button>
+            <button type="button" class="fb-chip px-2.5 py-1 rounded-full text-[11px] font-mono border border-white/15 text-[#9A958C] hover:border-[#E5B96F]/60 hover:text-[#F2EFE9]" data-tag="Цвет / стиль">Цвет / стиль</button>
+            <button type="button" class="fb-chip px-2.5 py-1 rounded-full text-[11px] font-mono border border-white/15 text-[#9A958C] hover:border-[#E5B96F]/60 hover:text-[#F2EFE9]" data-tag="Размер">Размер</button>
+            <button type="button" class="fb-chip px-2.5 py-1 rounded-full text-[11px] font-mono border border-white/15 text-[#9A958C] hover:border-[#E5B96F]/60 hover:text-[#F2EFE9]" data-tag="Передвинуть">Передвинуть</button>
+            <button type="button" class="fb-chip px-2.5 py-1 rounded-full text-[11px] font-mono border border-white/15 text-[#9A958C] hover:border-[#E5B96F]/60 hover:text-[#F2EFE9]" data-tag="Убрать">Убрать</button>
+            <button type="button" class="fb-chip px-2.5 py-1 rounded-full text-[11px] font-mono border border-white/15 text-[#9A958C] hover:border-[#E5B96F]/60 hover:text-[#F2EFE9]" data-tag="Анимация">Анимация</button>
+        </div>
+
+        <!-- Поле комментария -->
+        <textarea 
+            id="fbCommentInput" 
+            rows="3" 
+            placeholder="Опиши, что нужно поправить... (Ctrl+Enter — сохранить)"
+            class="w-full rounded-xl bg-[#0D0D0C] border border-white/10 focus:border-[#E5B96F] p-3 text-sm text-[#F2EFE9] placeholder-[#9A958C]/60 outline-none resize-none transition-colors mb-3.5 font-sans"
+        ></textarea>
+
+        <div class="flex items-center justify-between gap-2">
+            <button id="fbPopDelete" type="button" class="hidden px-3 py-2 rounded-lg text-xs font-mono text-red-400 hover:bg-red-500/10 transition-colors">Удалить</button>
+            <div class="flex items-center gap-2 ml-auto">
+                <button id="fbPopCancel" type="button" class="px-3.5 py-2 rounded-lg border border-white/10 hover:border-white/30 text-xs font-mono text-[#9A958C] hover:text-[#F2EFE9] transition-colors">Отмена</button>
+                <button id="fbPopSave" type="button" class="px-4 py-2 rounded-lg bg-[#E5B96F] hover:bg-[#f0c984] text-[#0D0D0C] text-xs font-mono font-medium transition-colors">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Боковая панель (Drawer) со списком заметок -->
+    <aside id="fbDrawer" data-feedback-ui="true" class="fixed top-0 right-0 bottom-0 z-[99994] w-full max-w-md bg-[#121210]/98 backdrop-blur-xl border-l border-[#E5B96F]/30 shadow-2xl flex flex-col">
+        <div class="p-5 border-b border-white/10 flex items-center justify-between">
+            <div>
+                <div class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#E5B96F]">Список правок</div>
+                <h3 class="font-serif text-2xl font-light text-[#F2EFE9]">Ваши заметки (<span id="fbDrawerCount">0</span>)</h3>
+            </div>
+            <button id="fbDrawerClose" type="button" class="w-9 h-9 rounded-full border border-white/10 hover:border-[#E5B96F] text-[#9A958C] hover:text-[#F2EFE9] flex items-center justify-center transition-colors">✕</button>
+        </div>
+
+        <div id="fbDrawerList" class="flex-1 overflow-y-auto p-5 space-y-3">
+            <!-- Заметки рендерятся через JS -->
+        </div>
+
+        <div class="p-4 border-t border-white/10 flex items-center gap-2.5 bg-[#0D0D0C]/80">
+            <button id="fbDrawerCopy" type="button" class="flex-1 py-3 px-4 rounded-xl bg-[#E5B96F] hover:bg-[#f0c984] text-[#0D0D0C] font-mono text-xs font-medium uppercase tracking-[0.12em] transition-colors">
+                Скопировать правки
+            </button>
+        </div>
+    </aside>
+
+    <!-- Плавающая панель управления в правом нижнем углу -->
+    <div id="fbDock" data-feedback-ui="true" class="fixed bottom-5 right-5 z-[99993] flex flex-col items-end gap-2.5">
+        <!-- Разворачиваемая мини-панель управления -->
+        <div id="fbControls" class="hidden flex-wrap items-center justify-end gap-2 p-2 rounded-2xl bg-[#141412]/95 backdrop-blur-xl border border-[#E5B96F]/35 shadow-2xl">
+            <button id="fbListBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-mono text-[#F2EFE9] transition-colors flex items-center gap-1.5">
+                <span>Список</span>
+                <span id="fbListCount" class="px-1.5 py-0.5 rounded-md bg-[#E5B96F]/20 text-[#E5B96F] text-[10px]">0</span>
+            </button>
+            <button id="fbCopyBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#E5B96F] hover:bg-[#f0c984] text-[#0D0D0C] text-xs font-mono font-medium transition-colors">
+                Скопировать правки
+            </button>
+            <button id="fbClearBtn" type="button" class="px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-red-500/15 border border-white/10 hover:border-red-400/40 text-xs font-mono text-[#9A958C] hover:text-red-300 transition-colors">
+                Очистить
+            </button>
+        </div>
+
+        <!-- Главная кнопка включения/выключения -->
+        <button id="fbToggleBtn" type="button" class="group flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#161512]/95 backdrop-blur-xl border border-[#E5B96F]/60 hover:border-[#E5B96F] text-[#F2EFE9] shadow-[0_12px_36px_rgba(0,0,0,0.65)] transition-all duration-300 hover:scale-[1.02]">
+            <span id="fbToggleIcon" class="text-[#E5B96F] text-sm">✎</span>
+            <span id="fbToggleLabel" class="font-mono text-xs uppercase tracking-[0.14em] font-medium">Режим заметок</span>
+            <span id="fbBadgeCount" class="px-2 py-0.5 rounded-full bg-[#E5B96F] text-[#0D0D0C] font-mono text-[10px] font-semibold">0</span>
+        </button>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT: АНИМАЦИИ, КУРСОР, ПОРТФОЛИО, СЛАЙДЕР, ФОРМА
+         ========================================================= -->
+    <script>
+        // =========================================================
+        // НАСТРОЙКА ОТПРАВКИ ПОЧТЫ (Web3Forms)
+        // =========================================================
+        const WEB3FORMS_ACCESS_KEY = '121eab84-b00a-451c-aaf2-aac8350a409f';
+
+        // Сборка почты через JS для защиты от автоматических спам-парсеров
+        const EMAIL_PARTS = ['nk3dart', 'yandex', 'ru'];
+        const CONTACT_EMAIL = `${EMAIL_PARTS[0]}@${EMAIL_PARTS[1]}.${EMAIL_PARTS[2]}`;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Подставляем защищённый email во все слоты и ссылки на странице
+            document.querySelectorAll('[data-email-slot]').forEach((el) => {
+                el.textContent = CONTACT_EMAIL;
+            });
+            document.querySelectorAll('[data-email-link]').forEach((el) => {
+                el.setAttribute('href', `mailto:${CONTACT_EMAIL}`);
+            });
+
+            // Засекаем время загрузки страницы для защиты от мгновенной отправки ботами
+            const formLoadedAt = Date.now();
+
+            // =========================================================
+            // 1. ПРЕЛОАДЕР И ПЕРВОЕ ПОЯВЛЕНИЕ HERO
+            // =========================================================
+            const preloader = document.getElementById('preloader');
+            const preloaderCount = document.getElementById('preloaderCount');
+            const preloaderBar = document.getElementById('preloaderBar');
+            let preloaderFinished = false;
+
+            function finishPreloader() {
+                if (preloaderFinished) return;
+                preloaderFinished = true;
+                if (preloaderCount) preloaderCount.textContent = '100';
+                if (preloaderBar) preloaderBar.style.width = '100%';
+                if (preloader) preloader.classList.add('is-done');
+                document.querySelectorAll('.hero-reveal').forEach((el) => {
+                    el.classList.add('is-visible');
+                });
+            }
+
+            let progress = 0;
+            const preloadTimer = setInterval(() => {
+                progress += Math.floor(Math.random() * 14) + 8;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(preloadTimer);
+                    if (preloaderCount) preloaderCount.textContent = '100';
+                    if (preloaderBar) preloaderBar.style.width = '100%';
+                    setTimeout(finishPreloader, 220);
+                } else {
+                    if (preloaderCount) preloaderCount.textContent = String(progress);
+                    if (preloaderBar) preloaderBar.style.width = `${progress}%`;
+                }
+            }, 45);
+
+            // Страховка на случай, если таймер не завершился вовремя
+            setTimeout(finishPreloader, 2400);
+
+            // =========================================================
+            // 2. КАСТОМНЫЙ КУРСОР И МАГНИТНЫЕ КНОПКИ
+            // =========================================================
+            const isFinePointer = window.matchMedia('(pointer: fine)').matches;
+            const cursorDot = document.getElementById('cursorDot');
+            const cursorRing = document.getElementById('cursorRing');
+            const cursorLabel = document.getElementById('cursorLabel');
+
+            let mouseX = window.innerWidth / 2;
+            let mouseY = window.innerHeight / 2;
+            let ringX = mouseX;
+            let ringY = mouseY;
+
+            function bindCursorTargets(root = document) {
+                if (!isFinePointer || !cursorRing || !cursorDot) return;
+
+                root.querySelectorAll('[data-cursor]').forEach((el) => {
+                    if (el.dataset.cursorBound === '1') return;
+                    el.dataset.cursorBound = '1';
+
+                    el.addEventListener('mouseenter', () => {
+                        if (document.body.classList.contains('feedback-mode-active')) return;
+                        const mode = el.dataset.cursor;
+                        cursorRing.classList.remove('is-hover', 'is-badge');
+                        cursorDot.classList.remove('is-hidden');
+                        if (cursorLabel) cursorLabel.textContent = '';
+
+                        if (mode === 'hover') {
+                            cursorRing.classList.add('is-hover');
+                        } else if (mode === 'open') {
+                            cursorRing.classList.add('is-badge');
+                            cursorDot.classList.add('is-hidden');
+                            if (cursorLabel) cursorLabel.textContent = 'ОТКРЫТЬ';
+                        } else if (mode === 'drag') {
+                            cursorRing.classList.add('is-badge');
+                            cursorDot.classList.add('is-hidden');
+                            if (cursorLabel) cursorLabel.textContent = 'ТЯНИ';
+                        }
+                    });
+
+                    el.addEventListener('mouseleave', () => {
+                        cursorRing.classList.remove('is-hover', 'is-badge');
+                        cursorDot.classList.remove('is-hidden');
+                        if (cursorLabel) cursorLabel.textContent = '';
+                    });
+                });
+
+                root.querySelectorAll('.magnetic').forEach((el) => {
+                    if (el.dataset.magneticBound === '1') return;
+                    el.dataset.magneticBound = '1';
+
+                    el.addEventListener('mousemove', (e) => {
+                        if (document.body.classList.contains('feedback-mode-active')) return;
+                        const rect = el.getBoundingClientRect();
+                        const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.22;
+                        const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.22;
+                        el.style.transform = `translate(${dx}px, ${dy}px)`;
+                    });
+
+                    el.addEventListener('mouseleave', () => {
+                        el.style.transform = 'translate(0px, 0px)';
+                    });
+                });
+            }
+
+            if (isFinePointer && cursorDot && cursorRing) {
+                document.body.classList.add('custom-cursor-active');
+                cursorDot.classList.remove('hidden');
+                cursorRing.classList.remove('hidden');
+
+                window.addEventListener('mousemove', (e) => {
+                    mouseX = e.clientX;
+                    mouseY = e.clientY;
+                    cursorDot.style.left = `${mouseX}px`;
+                    cursorDot.style.top = `${mouseY}px`;
+                });
+
+                window.addEventListener('mousedown', () => cursorRing.classList.add('is-pressed'));
+                window.addEventListener('mouseup', () => cursorRing.classList.remove('is-pressed'));
+
+                function animateCursor() {
+                    ringX += (mouseX - ringX) * 0.16;
+                    ringY += (mouseY - ringY) * 0.16;
+                    cursorRing.style.left = `${ringX}px`;
+                    cursorRing.style.top = `${ringY}px`;
+                    requestAnimationFrame(animateCursor);
+                }
+                animateCursor();
+                bindCursorTargets(document);
+            }
+
+            // =========================================================
+            // 3. СКРОЛЛ: ПРОГРЕСС, ШАПКА, ПАРАЛЛАКС, АКТИВНАЯ СЕКЦИЯ
+            // =========================================================
+            const readingProgress = document.getElementById('readingProgress');
+            const mainHeader = document.getElementById('mainHeader');
+            const heroParallaxImg = document.getElementById('heroParallaxImg');
+            const navLinks = document.querySelectorAll('.nav-link[data-section]');
+            const sectionDots = document.querySelectorAll('.section-dot[data-target]');
+            const trackedSections = ['projects', 'comparison', 'process', 'contact']
+                .map((id) => document.getElementById(id))
+                .filter(Boolean);
+
+            function handleScroll() {
+                const scrollTop = window.scrollY;
+                const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+                const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+
+                if (readingProgress) readingProgress.style.width = `${pct}%`;
+
+                if (mainHeader) {
+                    if (scrollTop > 40) {
+                        mainHeader.classList.add('header-scrolled');
+                    } else {
+                        mainHeader.classList.remove('header-scrolled');
+                    }
+                }
+
+                if (heroParallaxImg && scrollTop < window.innerHeight * 1.4) {
+                    heroParallaxImg.style.transform = `scale(1.06) translateY(${scrollTop * 0.18}px)`;
+                }
+
+                let currentId = '';
+                trackedSections.forEach((sec) => {
+                    const top = sec.offsetTop - window.innerHeight * 0.35;
+                    if (scrollTop >= top) {
+                        currentId = sec.id;
+                    }
+                });
+
+                navLinks.forEach((link) => {
+                    link.classList.toggle('is-active', link.dataset.section === currentId);
+                });
+
+                sectionDots.forEach((dot) => {
+                    const isActive = dot.dataset.target === currentId;
+                    const line = dot.querySelector('.dot-line');
+                    const label = dot.querySelector('span:first-child');
+                    if (line) {
+                        line.classList.toggle('w-8', isActive);
+                        line.classList.toggle('bg-bronze', isActive);
+                        line.classList.toggle('w-4', !isActive);
+                        line.classList.toggle('bg-white/20', !isActive);
+                    }
+                    if (label) {
+                        label.classList.toggle('text-bronze', isActive);
+                        label.classList.toggle('text-stone', !isActive);
+                    }
+                });
+            }
+
+            window.addEventListener('scroll', handleScroll, { passive: true });
+            handleScroll();
+
+            // Мобильное меню
+            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+            const mobileMenu = document.getElementById('mobileMenu');
+            if (mobileMenuBtn && mobileMenu) {
+                mobileMenuBtn.addEventListener('click', () => {
+                    mobileMenu.classList.toggle('hidden');
+                });
+                mobileMenu.querySelectorAll('.mobile-nav-link').forEach((link) => {
+                    link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+                });
+            }
+
+            // =========================================================
+            // 4. ПОЯВЛЕНИЕ БЛОКОВ ПРИ СКРОЛЛЕ (IntersectionObserver)
+            // =========================================================
+            const revealObserver = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        revealObserver.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.12 });
+
+            function observeReveals(root = document) {
+                root.querySelectorAll('.reveal-up:not(.hero-reveal)').forEach((el) => {
+                    revealObserver.observe(el);
+                });
+            }
+            observeReveals(document);
+
+            // =========================================================
+            // 5. ПОРТФОЛИО: ДАННЫЕ, РЕНДЕР, ФИЛЬТРАЦИЯ И LIGHTBOX
+            // =========================================================
+            const PROJECTS = [
+                {
+                    id: '01',
+                    title: 'Вилла «Тишина»',
+                    category: 'exteriors',
+                    categoryLabel: 'Экстерьеры',
+                    year: '2025',
+                    area: '460 м²',
+                    location: 'Свердловская область',
+                    lighting: 'Вечерний закат / HDRI',
+                    colClass: 'md:col-span-7',
+                    aspectClass: 'aspect-[16/11]',
+                    offsetClass: '',
+                    image: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1400&q=85',
+                    desc: 'Загородная резиденция из архитектурного бетона и термодерева, интегрированная в хвойный ландшафт. Акцент сделан на мягком вечернем свете, отражениях в воде и глубине панорамного остекления.'
+                },
+                {
+                    id: '02',
+                    title: 'Апартаменты в камне',
+                    category: 'interiors',
+                    categoryLabel: 'Интерьеры',
+                    year: '2025',
+                    area: '185 м²',
+                    location: 'Екатеринбург',
+                    lighting: 'Рассеянный дневной свет',
+                    colClass: 'md:col-span-5',
+                    aspectClass: 'aspect-[4/5]',
+                    offsetClass: 'md:mt-16',
+                    image: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=85',
+                    desc: 'Минималистичная гостиная с натуральным травертином, шпоном копчёного дуба и скрытой архитектурной подсветкой. Проработана тактильность текстиля и естественное падение теней.'
+                },
+                {
+                    id: '03',
+                    title: 'Галерея и шоурум Forma',
+                    category: 'commercial',
+                    categoryLabel: 'Коммерция',
+                    year: '2024',
+                    area: '320 м²',
+                    location: 'Москва',
+                    lighting: 'Направленный музейный свет',
+                    colClass: 'md:col-span-5',
+                    aspectClass: 'aspect-[4/5]',
+                    offsetClass: '',
+                    image: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85',
+                    desc: 'Выставочное пространство дизайнерской мебели с монолитными подиумами и тёплой световой сценой, подчёркивающей геометрию объектов.'
+                },
+                {
+                    id: '04',
+                    title: 'Павильон у озера',
+                    category: 'exteriors',
+                    categoryLabel: 'Экстерьеры',
+                    year: '2025',
+                    area: '290 м²',
+                    location: 'Карелия',
+                    lighting: 'Утренний туман / Corona Sun',
+                    colClass: 'md:col-span-7',
+                    aspectClass: 'aspect-[16/10]',
+                    offsetClass: 'md:mt-12',
+                    image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1400&q=85',
+                    desc: 'Одноэтажный дом с консольной кровлей и открытой террасой. Визуализация передаёт влажный воздух рассвета, фактуру дикого камня и тёплое внутреннее свечение.'
+                },
+                {
+                    id: '05',
+                    title: 'Спальня в тёплом минимализме',
+                    category: 'interiors',
+                    categoryLabel: 'Интерьеры',
+                    year: '2024',
+                    area: '64 м²',
+                    location: 'Екатеринбург',
+                    lighting: 'Мягкий боковой свет',
+                    colClass: 'md:col-span-6',
+                    aspectClass: 'aspect-[16/11]',
+                    offsetClass: '',
+                    image: 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1300&q=85',
+                    desc: 'Камерная мастер-спальня в оттенках известняка и льна. Выполнено детальное 3D-моделирование изголовья и индивидуальная настройка фактур штукатурки.'
+                },
+                {
+                    id: '06',
+                    title: 'Лобби бутик-отеля Aura',
+                    category: 'commercial',
+                    categoryLabel: 'Коммерция',
+                    year: '2025',
+                    area: '410 м²',
+                    location: 'Санкт-Петербург',
+                    lighting: 'Смешанный вечерний сценарий',
+                    colClass: 'md:col-span-6',
+                    aspectClass: 'aspect-[16/11]',
+                    offsetClass: 'md:mt-14',
+                    image: 'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=1300&q=85',
+                    desc: 'Двусветное пространство рецепции с латунными акцентами, мраморными панелями и сложным сценарием декоративного освещения.'
+                }
+            ];
+
+            const projectsGrid = document.getElementById('projectsGrid');
+            const filterButtons = document.querySelectorAll('.filter-btn');
+
+            function renderProjects(filter = 'all') {
+                if (!projectsGrid) return;
+                const filtered = filter === 'all' ? PROJECTS : PROJECTS.filter((p) => p.category === filter);
+
+                projectsGrid.innerHTML = filtered.map((project, idx) => {
+                    const colClass = filter === 'all' ? project.colClass : 'md:col-span-6';
+                    const offsetClass = filter === 'all' ? project.offsetClass : (idx % 2 === 1 ? 'md:mt-12' : '');
+                    const aspectClass = filter === 'all' ? project.aspectClass : 'aspect-[16/11]';
+
+                    return `
+                        <article class="project-card reveal-up group cursor-pointer ${colClass} ${offsetClass}" data-project-id="${project.id}" data-cursor="open">
+                            <div class="relative overflow-hidden rounded-2xl bg-surface border border-hairline ${aspectClass} mb-5">
+                                <img
+                                    src="${project.image}"
+                                    alt="${project.title}"
+                                    loading="lazy"
+                                    onerror="this.src='https://placehold.co/1200x800/161614/C8A97E?text=${encodeURIComponent(project.title)}'"
+                                    class="w-full h-full object-cover"
+                                >
+                                <div class="absolute inset-0 bg-gradient-to-t from-obsidian/55 via-transparent to-transparent opacity-60 group-hover:opacity-30 transition-opacity duration-500"></div>
+                                <div class="absolute top-4 left-4 px-3 py-1 rounded-full bg-obsidian/70 backdrop-blur-md border border-hairline font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster">
+                                    ${project.id} / ${project.categoryLabel}
+                                </div>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-4 px-1">
+                                <div>
+                                    <h3 class="font-serif text-2xl sm:text-3xl font-light text-alabaster group-hover:text-bronze transition-colors duration-300">
+                                        ${project.title}
+                                    </h3>
+                                    <p class="text-xs font-mono text-stone uppercase tracking-[0.14em] mt-1.5">
+                                        ${project.location} · ${project.area}
+                                    </p>
+                                </div>
+                                <span class="font-mono text-xs text-stone shrink-0">${project.year}</span>
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+
+                projectsGrid.querySelectorAll('.project-card').forEach((card) => {
+                    card.addEventListener('click', () => {
+                        if (document.body.classList.contains('feedback-mode-active')) return;
+                        const proj = PROJECTS.find((p) => p.id === card.dataset.projectId);
+                        if (proj) openLightbox(proj);
+                    });
+                });
+
+                observeReveals(projectsGrid);
+                bindCursorTargets(projectsGrid);
+            }
+
+            filterButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    filterButtons.forEach((b) => {
+                        b.classList.remove('active', 'border-bronze', 'bg-bronze', 'text-obsidian');
+                        b.classList.add('border-hairline', 'text-stone');
+                    });
+                    btn.classList.add('active', 'border-bronze', 'bg-bronze', 'text-obsidian');
+                    btn.classList.remove('border-hairline', 'text-stone');
+                    renderProjects(btn.dataset.filter);
+                });
+            });
+
+            renderProjects('all');
+
+            // Lightbox
+            const lightbox = document.getElementById('lightbox');
+            const closeLightboxBtn = document.getElementById('closeLightbox');
+
+            function openLightbox(project) {
+                if (!lightbox) return;
+                document.getElementById('lbImage').src = project.image;
+                document.getElementById('lbImage').alt = project.title;
+                document.getElementById('lbIndex').textContent = project.id;
+                document.getElementById('lbCategory').textContent = project.categoryLabel;
+                document.getElementById('lbYear').textContent = project.year;
+                document.getElementById('lbTitle').textContent = project.title;
+                document.getElementById('lbDesc').textContent = project.desc;
+                document.getElementById('lbArea').textContent = project.area;
+                document.getElementById('lbLocation').textContent = project.location;
+                document.getElementById('lbLighting').textContent = project.lighting;
+                document.getElementById('lbYearSpec').textContent = project.year;
+
+                lightbox.classList.add('is-open');
+                lightbox.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeLightbox() {
+                if (!lightbox) return;
+                lightbox.classList.remove('is-open');
+                lightbox.setAttribute('aria-hidden', 'true');
+                document.body.style.overflow = '';
+            }
+
+            if (closeLightboxBtn) closeLightboxBtn.addEventListener('click', closeLightbox);
+            if (lightbox) {
+                lightbox.addEventListener('click', (e) => {
+                    if (e.target === lightbox) closeLightbox();
+                });
+            }
+
+            // =========================================================
+            // 6. СЛАЙДЕР «ДО / ПОСЛЕ» (CLAY VS FINAL)
+            // =========================================================
+            const compareContainer = document.getElementById('compareContainer');
+            const compareOverlay = document.getElementById('compareOverlay');
+            const compareHandle = document.getElementById('compareHandle');
+
+            if (compareContainer && compareOverlay && compareHandle) {
+                let isDraggingCompare = false;
+
+                function updateComparePosition(clientX) {
+                    const rect = compareContainer.getBoundingClientRect();
+                    const x = Math.min(Math.max(clientX - rect.left, 0), rect.width);
+                    const pct = (x / rect.width) * 100;
+                    compareOverlay.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+                    compareHandle.style.left = `${pct}%`;
+                }
+
+                compareContainer.addEventListener('mousedown', (e) => {
+                    if (document.body.classList.contains('feedback-mode-active')) return;
+                    isDraggingCompare = true;
+                    updateComparePosition(e.clientX);
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!isDraggingCompare) return;
+                    updateComparePosition(e.clientX);
+                });
+
+                window.addEventListener('mouseup', () => {
+                    isDraggingCompare = false;
+                });
+
+                compareContainer.addEventListener('touchstart', (e) => {
+                    if (document.body.classList.contains('feedback-mode-active')) return;
+                    isDraggingCompare = true;
+                    if (e.touches[0]) updateComparePosition(e.touches[0].clientX);
+                }, { passive: true });
+
+                window.addEventListener('touchmove', (e) => {
+                    if (!isDraggingCompare || !e.touches[0]) return;
+                    updateComparePosition(e.touches[0].clientX);
+                }, { passive: true });
+
+                window.addEventListener('touchend', () => {
+                    isDraggingCompare = false;
+                });
+            }
+
+            // =========================================================
+            // 7. АККОРДЕОН ЭТАПОВ РАБОТЫ
+            // =========================================================
+            const accordionItems = document.querySelectorAll('#processAccordion .accordion-item');
+            accordionItems.forEach((item) => {
+                const trigger = item.querySelector('.accordion-trigger');
+                if (!trigger) return;
+                trigger.addEventListener('click', () => {
+                    const isOpen = item.classList.contains('is-open');
+                    accordionItems.forEach((other) => other.classList.remove('is-open'));
+                    if (!isOpen) item.classList.add('is-open');
+                });
+            });
+
+            // =========================================================
+            // 8. УВЕДОМЛЕНИЕ TOAST И КОПИРОВАНИЕ ПОЧТЫ
+            // =========================================================
+            const toast = document.getElementById('toast');
+            const toastText = document.getElementById('toastText');
+            let toastTimeout = null;
+
+            function showToast(message) {
+                if (!toast || !toastText) return;
+                toastText.textContent = message;
+                toast.classList.remove('translate-y-16', 'opacity-0', 'pointer-events-none');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.add('translate-y-16', 'opacity-0', 'pointer-events-none');
+                }, 2800);
+            }
+
+            function copyTextToClipboard(text) {
+                const temp = document.createElement('textarea');
+                temp.value = text;
+                temp.style.position = 'fixed';
+                temp.style.opacity = '0';
+                document.body.appendChild(temp);
+                temp.select();
+                let ok = false;
+                try {
+                    ok = document.execCommand('copy');
+                } catch (err) {
+                    ok = false;
+                }
+                document.body.removeChild(temp);
+                return ok;
+            }
+
+            const copyEmailBtn = document.getElementById('copyEmailBtn');
+            if (copyEmailBtn) {
+                copyEmailBtn.addEventListener('click', () => {
+                    copyTextToClipboard(CONTACT_EMAIL);
+                    showToast(`Почта ${CONTACT_EMAIL} скопирована`);
+                });
+            }
+
+            // =========================================================
+            // 9. ФОРМА ОБРАТНОЙ СВЯЗИ: АНТИСПАМ (5 МИН) + WEB3FORMS
+            // =========================================================
+            const contactForm = document.getElementById('contactForm');
+            const nameInput = document.getElementById('nameInput');
+            const emailInput = document.getElementById('emailInput');
+            const messageInput = document.getElementById('messageInput');
+            const consentCheckbox = document.getElementById('consentCheckbox');
+            const consentError = document.getElementById('consentError');
+            const formStatusError = document.getElementById('formStatusError');
+            const submitBtn = document.getElementById('submitBtn');
+            const submitSpinner = document.getElementById('submitSpinner');
+            const submitBtnText = document.getElementById('submitBtnText');
+            const submitBtnArrow = document.getElementById('submitBtnArrow');
+            const formSuccess = document.getElementById('formSuccess');
+            const resetFormBtn = document.getElementById('resetFormBtn');
+            const botcheckInput = document.getElementById('botcheck');
+            const companyWebsiteInput = document.getElementById('companyWebsite');
+
+            const RATE_LIMIT_KEY = 'nk3dart_last_form_submit';
+            const RATE_LIMIT_MS = 5 * 60 * 1000; // 5 минут
+
+            function showFormError(msg) {
+                if (!formStatusError) return;
+                formStatusError.textContent = msg;
+                formStatusError.classList.remove('hidden');
+            }
+
+            function clearFormError() {
+                if (!formStatusError) return;
+                formStatusError.textContent = '';
+                formStatusError.classList.add('hidden');
+            }
+
+            function setFieldError(inputEl, hasError) {
+                if (!inputEl) return;
+                const msg = inputEl.parentElement ? inputEl.parentElement.querySelector('.error-msg') : null;
+                if (msg) msg.classList.toggle('hidden', !hasError);
+                inputEl.classList.toggle('border-red-400', hasError);
+            }
+
+            function formatRemainingTime(ms) {
+                const totalSec = Math.ceil(ms / 1000);
+                const mins = Math.floor(totalSec / 60);
+                const secs = totalSec % 60;
+                if (mins > 0) {
+                    return `${mins} мин. ${secs} сек.`;
+                }
+                return `${secs} сек.`;
+            }
+
+            if (contactForm) {
+                contactForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    clearFormError();
+
+                    // 1) Проверка скрытых Honeypot-полей (тихо отсекаем ботов)
+                    const isBotTrap = (botcheckInput && botcheckInput.checked) ||
+                        (companyWebsiteInput && companyWebsiteInput.value.trim() !== '');
+                    if (isBotTrap) {
+                        if (formSuccess) formSuccess.classList.remove('hidden');
+                        contactForm.reset();
+                        return;
+                    }
+
+                    // 2) Проверка скорости заполнения (быстрее 3 секунд — подозрение на бота)
+                    if (Date.now() - formLoadedAt < 3000) {
+                        showFormError('Слишком быстрая отправка. Пожалуйста, подождите пару секунд и попробуйте снова.');
+                        return;
+                    }
+
+                    // 3) Проверка таймера повторной отправки (5 минут)
+                    try {
+                        const lastSent = Number(localStorage.getItem(RATE_LIMIT_KEY) || '0');
+                        const elapsed = Date.now() - lastSent;
+                        if (lastSent && elapsed < RATE_LIMIT_MS) {
+                            showFormError(`Повторная отправка доступна через ${formatRemainingTime(RATE_LIMIT_MS - elapsed)}.`);
+                            return;
+                        }
+                    } catch (storageErr) {
+                        // Игнорируем ограничения localStorage в приватном режиме
+                    }
+
+                    // 4) Валидация полей
+                    const nameVal = nameInput ? nameInput.value.trim() : '';
+                    const emailVal = emailInput ? emailInput.value.trim() : '';
+                    const messageVal = messageInput ? messageInput.value.trim() : '';
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+                    const nameErr = nameVal.length < 2;
+                    const emailErr = !emailRegex.test(emailVal);
+                    const msgErr = messageVal.length < 10;
+                    const consentErr = consentCheckbox ? !consentCheckbox.checked : false;
+
+                    setFieldError(nameInput, nameErr);
+                    setFieldError(emailInput, emailErr);
+                    setFieldError(messageInput, msgErr);
+                    if (consentError) consentError.classList.toggle('hidden', !consentErr);
+
+                    if (nameErr || emailErr || msgErr || consentErr) {
+                        return;
+                    }
+
+                    // 5) Фильтр ссылок и HTML-тегов в тексте сообщения
+                    const spamPattern = /(https?:\/\/|www\.|<[^>]+>)/i;
+                    if (spamPattern.test(nameVal) || spamPattern.test(messageVal)) {
+                        showFormError('Ссылки и HTML-код в форме запрещены. Опишите задачу текстом или отправьте файлы на почту.');
+                        return;
+                    }
+
+                    // 6) Отправка через Web3Forms
+                    if (submitBtn) submitBtn.disabled = true;
+                    if (submitSpinner) submitSpinner.classList.remove('hidden');
+                    if (submitBtnText) submitBtnText.textContent = 'Отправка...';
+                    if (submitBtnArrow) submitBtnArrow.classList.add('hidden');
+
+                    try {
+                        const response = await fetch('https://api.web3forms.com/submit', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                access_key: WEB3FORMS_ACCESS_KEY,
+                                subject: `Новая заявка с сайта NK3DART от ${nameVal}`,
+                                from_name: 'NK3DART Portfolio',
+                                name: nameVal,
+                                email: emailVal,
+                                message: messageVal
+                            })
+                        });
+
+                        const result = await response.json();
+
+                        if (response.ok && result.success) {
+                            try {
+                                localStorage.setItem(RATE_LIMIT_KEY, String(Date.now()));
+                            } catch (storageErr) {
+                                // Игнорируем
+                            }
+                            contactForm.reset();
+                            if (formSuccess) formSuccess.classList.remove('hidden');
+                            showToast('Запрос успешно отправлен');
+                        } else {
+                            showFormError(result.message || `Не удалось отправить запрос. Попробуйте ещё раз или напишите напрямую на ${CONTACT_EMAIL}.`);
+                        }
+                    } catch (err) {
+                        showFormError(`Ошибка соединения. Проверьте интернет или напишите напрямую на ${CONTACT_EMAIL}.`);
+                    } finally {
+                        if (submitBtn) submitBtn.disabled = false;
+                        if (submitSpinner) submitSpinner.classList.add('hidden');
+                        if (submitBtnText) submitBtnText.textContent = 'Отправить запрос';
+                        if (submitBtnArrow) submitBtnArrow.classList.remove('hidden');
+                    }
+                });
+
+                if (resetFormBtn && formSuccess) {
+                    resetFormBtn.addEventListener('click', () => {
+                        formSuccess.classList.add('hidden');
+                        clearFormError();
+                    });
+                }
+            }
+
+            // =========================================================
+            // 10. СТРАНИЦА ПОЛИТИКИ КОНФИДЕНЦИАЛЬНОСТИ
+            // =========================================================
+            const privacyPage = document.getElementById('privacy-page');
+            const openPrivacyBtns = [
+                document.getElementById('openPrivacyFromForm'),
+                document.getElementById('openPrivacyFromFooter')
+            ].filter(Boolean);
+            const closePrivacyBtns = [
+                document.getElementById('closePrivacyBack'),
+                document.getElementById('closePrivacyX')
+            ].filter(Boolean);
+
+            function openPrivacy() {
+                if (!privacyPage) return;
+                privacyPage.classList.remove('hidden');
+                privacyPage.scrollTop = 0;
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closePrivacy() {
+                if (!privacyPage) return;
+                privacyPage.classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+
+            openPrivacyBtns.forEach((btn) => btn.addEventListener('click', openPrivacy));
+            closePrivacyBtns.forEach((btn) => btn.addEventListener('click', closePrivacy));
+
+            // =========================================================
+            // 11. ВСТРОЕННЫЙ «РЕЖИМ ЗАМЕТОК» (FEEDBACK MODE)
+            // =========================================================
+            const FB_STORAGE_KEY = 'nk3dart_feedback_notes_v1';
+            const fbToggleBtn = document.getElementById('fbToggleBtn');
+            const fbToggleLabel = document.getElementById('fbToggleLabel');
+            const fbBadgeCount = document.getElementById('fbBadgeCount');
+            const fbListCount = document.getElementById('fbListCount');
+            const fbDrawerCount = document.getElementById('fbDrawerCount');
+            const fbControls = document.getElementById('fbControls');
+            const fbBanner = document.getElementById('fbBanner');
+            const fbHighlightOverlay = document.getElementById('fbHighlightOverlay');
+            const fbHighlightBadge = document.getElementById('fbHighlightBadge');
+            const fbPinsLayer = document.getElementById('fbPinsLayer');
+            const fbPopover = document.getElementById('fbPopover');
+            const fbPopMeta = document.getElementById('fbPopMeta');
+            const fbPopSnippet = document.getElementById('fbPopSnippet');
+            const fbCommentInput = document.getElementById('fbCommentInput');
+            const fbPopSave = document.getElementById('fbPopSave');
+            const fbPopCancel = document.getElementById('fbPopCancel');
+            const fbPopClose = document.getElementById('fbPopClose');
+            const fbPopDelete = document.getElementById('fbPopDelete');
+            const fbChips = document.querySelectorAll('#fbChips .fb-chip');
+            const fbDrawer = document.getElementById('fbDrawer');
+            const fbDrawerList = document.getElementById('fbDrawerList');
+            const fbDrawerClose = document.getElementById('fbDrawerClose');
+            const fbDrawerCopy = document.getElementById('fbDrawerCopy');
+            const fbListBtn = document.getElementById('fbListBtn');
+            const fbCopyBtn = document.getElementById('fbCopyBtn');
+            const fbClearBtn = document.getElementById('fbClearBtn');
+
+            let fbActive = false;
+            let fbNotes = [];
+            let fbCurrentTarget = null;
+            let fbEditingId = null;
+            let fbSelectedTag = '';
+
+            try {
+                const saved = localStorage.getItem(FB_STORAGE_KEY);
+                if (saved) fbNotes = JSON.parse(saved) || [];
+            } catch (err) {
+                fbNotes = [];
+            }
+
+            function saveFbNotes() {
+                try {
+                    localStorage.setItem(FB_STORAGE_KEY, JSON.stringify(fbNotes));
+                } catch (err) {
+                    // Игнорируем
+                }
+            }
+
+            function getSectionLabel(el) {
+                if (el.closest('#privacy-page')) return 'Политика конфиденциальности';
+                if (el.closest('header')) return 'Шапка';
+                if (el.closest('footer')) return 'Футер';
+                const sec = el.closest('section');
+                if (!sec) return 'Страница';
+                const map = {
+                    hero: 'Hero',
+                    projects: 'Портфолио',
+                    comparison: 'Свет и материал',
+                    process: 'Подход',
+                    contact: 'Контакты'
+                };
+                return map[sec.id] || 'Страница';
+            }
+
+            function getElementTypeLabel(el) {
+                const tag = el.tagName.toLowerCase();
+                if (tag === 'a') return 'Ссылка';
+                if (tag === 'button') return 'Кнопка';
+                if (tag === 'img') return 'Изображение';
+                if (['h1', 'h2', 'h3', 'h4'].includes(tag)) return 'Заголовок';
+                if (tag === 'p' || tag === 'span') return 'Текст';
+                if (tag === 'input' || tag === 'textarea') return 'Поле ввода';
+                return 'Блок';
+            }
+
+            function getElementSnippet(el) {
+                if (el.tagName.toLowerCase() === 'img') {
+                    return el.getAttribute('alt') || 'Изображение';
+                }
+                const txt = (el.innerText || el.textContent || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim();
+                if (!txt) return el.tagName.toLowerCase();
+                return txt.length > 56 ? `${txt.slice(0, 56)}…` : txt;
+            }
+
+            function buildSelector(el) {
+                if (el.id) return `#${CSS.escape(el.id)}`;
+                const parts = [];
+                let cur = el;
+                while (cur && cur.nodeType === 1 && cur !== document.body) {
+                    let part = cur.tagName.toLowerCase();
+                    if (cur.id) {
+                        parts.unshift(`#${CSS.escape(cur.id)}`);
+                        break;
+                    }
+                    const siblings = cur.parentElement ? Array.from(cur.parentElement.children).filter((c) => c.tagName === cur.tagName) : [];
+                    if (siblings.length > 1) {
+                        part += `:nth-of-type(${siblings.indexOf(cur) + 1})`;
+                    }
+                    parts.unshift(part);
+                    cur = cur.parentElement;
+                }
+                return parts.join(' > ');
+            }
+
+            function updateFbCounts() {
+                const count = String(fbNotes.length);
+                if (fbBadgeCount) fbBadgeCount.textContent = count;
+                if (fbListCount) fbListCount.textContent = count;
+                if (fbDrawerCount) fbDrawerCount.textContent = count;
+            }
+
+            function renderFbPins() {
+                if (!fbPinsLayer) return;
+                fbPinsLayer.innerHTML = '';
+                if (!fbActive) {
+                    fbPinsLayer.classList.add('hidden');
+                    return;
+                }
+                fbPinsLayer.classList.remove('hidden');
+
+                fbNotes.forEach((note, idx) => {
+                    let el = null;
+                    try {
+                        el = document.querySelector(note.selector);
+                    } catch (err) {
+                        el = null;
+                    }
+                    if (!el) return;
+                    const rect = el.getBoundingClientRect();
+                    if (rect.width === 0 && rect.height === 0) return;
+                    if (rect.bottom < 0 || rect.top > window.innerHeight) return;
+
+                    const pin = document.createElement('button');
+                    pin.type = 'button';
+                    pin.className = 'fb-pin pointer-events-auto';
+                    pin.dataset.feedbackUi = 'true';
+                    pin.textContent = String(idx + 1);
+                    pin.style.left = `${Math.min(window.innerWidth - 20, Math.max(20, rect.right - 6))}px`;
+                    pin.style.top = `${Math.min(window.innerHeight - 20, Math.max(20, rect.top + 6))}px`;
+                    pin.title = note.comment;
+                    pin.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        openFbPopover(el, note);
+                    });
+                    fbPinsLayer.appendChild(pin);
+                });
+            }
+
+            function renderFbDrawer() {
+                if (!fbDrawerList) return;
+                if (fbNotes.length === 0) {
+                    fbDrawerList.innerHTML = '<p class="text-sm text-[#9A958C] font-light text-center py-12">Пока нет заметок. Кликни по любому элементу на странице, чтобы добавить правку.</p>';
+                    return;
+                }
+                fbDrawerList.innerHTML = fbNotes.map((note, idx) => `
+                    <div class="p-4 rounded-xl bg-[#1A1A17] border border-white/10 hover:border-[#E5B96F]/40 transition-colors">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div class="font-mono text-[10px] uppercase tracking-[0.12em] text-[#E5B96F]">
+                                #${idx + 1} · ${note.section} · ${note.elementType}
+                            </div>
+                            <button type="button" data-delete-note="${note.id}" class="text-xs text-[#9A958C] hover:text-red-400 transition-colors">✕</button>
+                        </div>
+                        <div class="text-xs text-[#9A958C] italic mb-2 truncate">«${note.snippet}»</div>
+                        ${note.tag ? `<span class="inline-block px-2 py-0.5 mb-2 rounded bg-[#E5B96F]/15 text-[#E5B96F] font-mono text-[10px]">${note.tag}</span>` : ''}
+                        <p class="text-sm text-[#F2EFE9] font-light leading-relaxed whitespace-pre-wrap">${note.comment}</p>
+                        <button type="button" data-focus-note="${note.id}" class="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#9A958C] hover:text-[#E5B96F] transition-colors">
+                            Перейти к элементу →
+                        </button>
+                    </div>
+                `).join('');
+
+                fbDrawerList.querySelectorAll('[data-delete-note]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        fbNotes = fbNotes.filter((n) => n.id !== btn.dataset.deleteNote);
+                        saveFbNotes();
+                        updateFbCounts();
+                        renderFbDrawer();
+                        renderFbPins();
+                    });
+                });
+
+                fbDrawerList.querySelectorAll('[data-focus-note]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const note = fbNotes.find((n) => n.id === btn.dataset.focusNote);
+                        if (!note) return;
+                        try {
+                            const target = document.querySelector(note.selector);
+                            if (target) {
+                                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                target.classList.add('fb-focus-pulse');
+                                setTimeout(() => target.classList.remove('fb-focus-pulse'), 2000);
+                                setTimeout(renderFbPins, 450);
+                            }
+                        } catch (err) {
+                            // Игнорируем
+                        }
+                    });
+                });
+            }
+
+            function closeFbPopover() {
+                if (fbPopover) fbPopover.classList.remove('is-open');
+                fbCurrentTarget = null;
+                fbEditingId = null;
+                fbSelectedTag = '';
+                fbChips.forEach((c) => c.classList.remove('is-selected'));
+            }
+
+            function openFbPopover(el, existingNote = null) {
+                if (!fbPopover) return;
+                fbCurrentTarget = el;
+                fbEditingId = existingNote ? existingNote.id : null;
+                fbSelectedTag = existingNote ? (existingNote.tag || '') : '';
+
+                const section = existingNote ? existingNote.section : getSectionLabel(el);
+                const elType = existingNote ? existingNote.elementType : getElementTypeLabel(el);
+                const snippet = existingNote ? existingNote.snippet : getElementSnippet(el);
+
+                if (fbPopMeta) fbPopMeta.textContent = `${section} · ${elType}`;
+                if (fbPopSnippet) fbPopSnippet.textContent = `«${snippet}»`;
+                if (fbCommentInput) fbCommentInput.value = existingNote ? existingNote.comment : '';
+                if (fbPopDelete) fbPopDelete.classList.toggle('hidden', !existingNote);
+
+                fbChips.forEach((c) => c.classList.toggle('is-selected', c.dataset.tag === fbSelectedTag));
+
+                const rect = el.getBoundingClientRect();
+                const popW = Math.min(360, window.innerWidth - 24);
+                const popH = 290;
+                const left = Math.min(window.innerWidth - popW - 12, Math.max(12, rect.left));
+                const top = rect.bottom + 12 + popH < window.innerHeight
+                    ? rect.bottom + 12
+                    : Math.max(52, rect.top - popH - 12);
+
+                fbPopover.style.left = `${left}px`;
+                fbPopover.style.top = `${top}px`;
+                fbPopover.classList.add('is-open');
+                setTimeout(() => {
+                    if (fbCommentInput) fbCommentInput.focus();
+                }, 40);
+            }
+
+            function saveCurrentFbNote() {
+                if (!fbCurrentTarget || !fbCommentInput) return;
+                const text = fbCommentInput.value.trim();
+                if (!text) {
+                    fbCommentInput.focus();
+                    return;
+                }
+
+                if (fbEditingId) {
+                    const idx = fbNotes.findIndex((n) => n.id === fbEditingId);
+                    if (idx !== -1) {
+                        fbNotes[idx].comment = text;
+                        fbNotes[idx].tag = fbSelectedTag;
+                    }
+                } else {
+                    fbNotes.push({
+                        id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                        selector: buildSelector(fbCurrentTarget),
+                        section: getSectionLabel(fbCurrentTarget),
+                        elementType: getElementTypeLabel(fbCurrentTarget),
+                        snippet: getElementSnippet(fbCurrentTarget),
+                        tag: fbSelectedTag,
+                        comment: text
+                    });
+                }
+
+                saveFbNotes();
+                updateFbCounts();
+                renderFbDrawer();
+                renderFbPins();
+                closeFbPopover();
+                showToast('Заметка сохранена');
+            }
+
+            function copyAllFbNotes() {
+                if (fbNotes.length === 0) {
+                    showToast('Список заметок пуст');
+                    return;
+                }
+                const lines = ['Правки по сайту (NK3DART):'];
+                fbNotes.forEach((note, idx) => {
+                    const tagStr = note.tag ? ` [${note.tag}]` : '';
+                    lines.push(`${idx + 1}. [Секция: ${note.section} | Элемент: ${note.elementType}] «${note.snippet}»${tagStr}\n   Комментарий: ${note.comment}`);
+                });
+                copyTextToClipboard(lines.join('\n'));
+                showToast('Список правок скопирован');
+            }
+
+            function setFeedbackMode(active) {
+                fbActive = active;
+                document.body.classList.toggle('feedback-mode-active', active);
+                if (fbBanner) fbBanner.classList.toggle('-translate-y-full', !active);
+                if (fbControls) {
+                    fbControls.classList.toggle('hidden', !active);
+                    fbControls.classList.toggle('flex', active);
+                }
+                if (fbToggleLabel) fbToggleLabel.textContent = active ? 'Выйти из заметок' : 'Режим заметок';
+                if (!active) {
+                    if (fbHighlightOverlay) fbHighlightOverlay.style.opacity = '0';
+                    closeFbPopover();
+                    if (fbDrawer) fbDrawer.classList.remove('is-open');
+                }
+                renderFbPins();
+            }
+
+            if (fbToggleBtn) fbToggleBtn.addEventListener('click', () => setFeedbackMode(!fbActive));
+            if (fbListBtn && fbDrawer) fbListBtn.addEventListener('click', () => {
+                renderFbDrawer();
+                fbDrawer.classList.toggle('is-open');
+            });
+            if (fbDrawerClose && fbDrawer) fbDrawerClose.addEventListener('click', () => fbDrawer.classList.remove('is-open'));
+            if (fbCopyBtn) fbCopyBtn.addEventListener('click', copyAllFbNotes);
+            if (fbDrawerCopy) fbDrawerCopy.addEventListener('click', copyAllFbNotes);
+            if (fbClearBtn) fbClearBtn.addEventListener('click', () => {
+                fbNotes = [];
+                saveFbNotes();
+                updateFbCounts();
+                renderFbDrawer();
+                renderFbPins();
+                showToast('Все заметки очищены');
+            });
+
+            fbChips.forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    const tag = chip.dataset.tag || '';
+                    fbSelectedTag = fbSelectedTag === tag ? '' : tag;
+                    fbChips.forEach((c) => c.classList.toggle('is-selected', c.dataset.tag === fbSelectedTag));
+                });
+            });
+
+            if (fbPopSave) fbPopSave.addEventListener('click', saveCurrentFbNote);
+            if (fbPopCancel) fbPopCancel.addEventListener('click', closeFbPopover);
+            if (fbPopClose) fbPopClose.addEventListener('click', closeFbPopover);
+            if (fbPopDelete) fbPopDelete.addEventListener('click', () => {
+                if (!fbEditingId) return;
+                fbNotes = fbNotes.filter((n) => n.id !== fbEditingId);
+                saveFbNotes();
+                updateFbCounts();
+                renderFbDrawer();
+                renderFbPins();
+                closeFbPopover();
+                showToast('Заметка удалена');
+            });
+
+            if (fbCommentInput) {
+                fbCommentInput.addEventListener('keydown', (e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        saveCurrentFbNote();
+                    }
+                });
+            }
+
+            document.addEventListener('mousemove', (e) => {
+                if (!fbActive || !fbHighlightOverlay) return;
+                const el = document.elementFromPoint(e.clientX, e.clientY);
+                if (!el || el.closest('[data-feedback-ui="true"]') || el === document.body || el === document.documentElement) {
+                    fbHighlightOverlay.style.opacity = '0';
+                    return;
+                }
+                const rect = el.getBoundingClientRect();
+                fbHighlightOverlay.style.opacity = '1';
+                fbHighlightOverlay.style.top = `${rect.top}px`;
+                fbHighlightOverlay.style.left = `${rect.left}px`;
+                fbHighlightOverlay.style.width = `${rect.width}px`;
+                fbHighlightOverlay.style.height = `${rect.height}px`;
+                if (fbHighlightBadge) {
+                    fbHighlightBadge.textContent = `${getSectionLabel(el)} · ${getElementTypeLabel(el)}`;
+                }
+            }, true);
+
+            document.addEventListener('click', (e) => {
+                if (!fbActive) return;
+                if (e.target.closest('[data-feedback-ui="true"]')) return;
+                e.preventDefault();
+                e.stopPropagation();
+                openFbPopover(e.target);
+            }, true);
+
+            window.addEventListener('scroll', () => {
+                if (fbActive) renderFbPins();
+            }, { passive: true });
+            window.addEventListener('resize', () => {
+                if (fbActive) renderFbPins();
+            });
+
+            // Закрытие модалок и режима заметок по Escape
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                if (fbPopover && fbPopover.classList.contains('is-open')) {
+                    closeFbPopover();
+                } else if (fbActive) {
+                    setFeedbackMode(false);
+                } else if (privacyPage && !privacyPage.classList.contains('hidden')) {
+                    closePrivacy();
+                } else if (lightbox && lightbox.classList.contains('is-open')) {
+                    closeLightbox();
+                }
+            });
+
+            updateFbCounts();
+            renderFbDrawer();
+        });
+    </script>
+</body>
+</html>
